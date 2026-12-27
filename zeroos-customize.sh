@@ -475,7 +475,7 @@ class Sidebar(Gtk.Window):
             ("⌂", "Dashboard", "dashboard"),
             ("⌁", "Offensive", "offensive"),
             ("◈", "Defensive", "defensive"),
-            ("▤", "Forensics", "forensics"),
+            ("▤", "Digital Forensics", "forensics"),
             ("◎", "OSINT", "osint"),
             ("⌘", "GitHub", "github"),
             ("$_", "Terminal", "terminal"),
@@ -489,6 +489,8 @@ class Sidebar(Gtk.Window):
             symbol = Gtk.Label(label=glyph)
             symbol.set_markup("<span foreground='#42e8d5' size='x-large'>" + glyph + "</span>")
             caption = Gtk.Label(label=label)
+            caption.set_line_wrap(True)
+            caption.set_max_width_chars(11)
             stack.pack_start(symbol, False, False, 0)
             stack.pack_start(caption, False, False, 0)
             button.add(stack)
