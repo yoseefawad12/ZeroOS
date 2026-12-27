@@ -13,7 +13,7 @@ lb config \
   --archive-areas "main contrib non-free non-free-firmware" \
   --binary-images iso-hybrid \
   --iso-volume ZeroOS --iso-application ZeroOS \
-  --bootappend-live "boot=live components username=zero hostname=zeroos"
+  --bootappend-live "boot=live components username=zero user-fullname=ZeroOS hostname=zeroos"
 
 R=config/includes.chroot
 XF=$R/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml
@@ -146,8 +146,8 @@ EOF
 
 # ===== أيقونات سطح المكتب =====
 launcher() { printf '[Desktop Entry]\nType=Application\nName=%s\nExec=%s\nIcon=%s\nTerminal=false\n' "$2" "$3" "$4" > "$R/etc/skel/Desktop/$1.desktop"; }
-launcher offensive "الأدوات الهجومية" "zeroos-hub off" security-low
-launcher defensive "الأدوات الدفاعية" "zeroos-hub def" security-high
+launcher offensive "أدوات الهجوم" "zeroos-hub off" security-low
+launcher defensive "أدوات الدفاع" "zeroos-hub def" security-high
 launcher github "GitHub" "xdg-open https://github.com" web-browser
 
 # ===== الخلفية والثيم =====
@@ -177,13 +177,28 @@ for f in "$HOME"/Desktop/*.desktop; do
   chmod +x "$f"
   gio set -t string "$f" metadata::xfce-exe-checksum "$(sha256sum "$f" | cut -d' ' -f1)"
 done
-for p in $(xfconf-query -c xfce4-desktop -l | grep last-image); do
-  xfconf-query -c xfce4-desktop -p "$p" -s /usr/share/zeroos/wallpaper.svg
+for m in $(xrandr --query | awk '/ connected/{print $1}'); do
+  for w in 0 1 2 3; do
+    xfconf-query -c xfce4-desktop -p "/backdrop/screen0/monitor$m/workspace$w/last-image" -n -t string -s /usr/share/zeroos/wallpaper.svg
+  done
 done
+xfdesktop --reload
 touch "$HOME/.config/zeroos-done"
 EOF
 printf '[Desktop Entry]\nType=Application\nName=ZeroOS setup\nExec=zeroos-firstrun\n' > $R/etc/skel/.config/autostart/zeroos.desktop
 chmod +x $R/usr/local/bin/*
+
+# ===== شاشة الإقلاع =====
+cp -a /usr/share/live/build/bootloaders config/
+find config/bootloaders -type f -name 'splash*.svg*' | while read -r f; do
+cat > "$f" <<'EOF'
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480">
+<rect width="640" height="480" fill="#0d1117"/>
+<text x="320" y="120" font-family="monospace" font-size="72" fill="#39d353" text-anchor="middle">ZeroOS</text>
+<text x="320" y="165" font-family="monospace" font-size="20" fill="#8b949e" text-anchor="middle">Cyber Security Linux</text>
+</svg>
+EOF
+done
 
 # ===== تثبيت الأدوات (أي أداة غير متاحة تتسجل ولا توقف البناء) =====
 cat > config/hooks/normal/0900-zeroos.hook.chroot <<'EOF'
@@ -197,6 +212,10 @@ done
 sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="ZeroOS 1.0"/; s/^NAME=.*/NAME="ZeroOS"/' /usr/lib/os-release
 [ -f /etc/ufw/ufw.conf ] && sed -i 's/^ENABLED=.*/ENABLED=yes/' /etc/ufw/ufw.conf
 systemctl disable suricata 2>/dev/null || true
+d=/usr/share/applications/calamares-install-debian.desktop
+[ -f "$d" ] && sed -i '/^Name\[/d; s/^Name=.*/Name=Install ZeroOS/' "$d"
+b=/etc/calamares/branding/debian/branding.desc
+[ -f "$b" ] && sed -i -E 's/^( *(productName|shortProductName): *).*/\1ZeroOS/; s/^( *(versionedName|shortVersionedName): *).*/\1ZeroOS 1.0/' "$b"
 icon=$(find /usr/share/icons/Papirus/64x64/apps -name 'github*.svg' | sort | tail -n1)
 [ -n "$icon" ] && sed -i "s|^Icon=.*|Icon=$icon|" /etc/skel/Desktop/github.desktop
 exit 0
