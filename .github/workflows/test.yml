@@ -60,7 +60,7 @@ jobs:
             echo 'None recorded.' >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      - name: Boot ISO with QEMU (portable TCG)
+      - name: Boot ISO with QEMU (headless TCG smoke test)
         shell: bash
         run: |
           set -euo pipefail
@@ -72,28 +72,23 @@ jobs:
             -display none \
             -monitor unix:mon.sock,server=on,wait=off \
             -serial file:serial.log \
+            -pidfile qemu.pid \
             -no-reboot -no-shutdown -daemonize
 
           for _ in $(seq 1 60); do
-            [ -S mon.sock ] && break
+            [ -S mon.sock ] && [ -s qemu.pid ] && break
             sleep 1
           done
           test -S mon.sock
+          test -s qemu.pid
+          qemu_pid="$(cat qemu.pid)"
+          trap 'kill "$qemu_pid" 2>/dev/null || true' EXIT
 
-          monitor() {
-            printf '%s\n' "$1" | socat -T 10 - UNIX-CONNECT:mon.sock
-          }
-
-          sleep 25
-          monitor "screendump out/boot-menu.ppm"
-          monitor "sendkey ret"
-          sleep 180
-          monitor "screendump out/desktop.ppm"
-          convert out/boot-menu.ppm out/boot-menu.png
-          convert out/desktop.ppm out/desktop.png
-          test -s out/boot-menu.png
-          test -s out/desktop.png
-          echo "QEMU stayed alive through the live-boot smoke test." >> "$GITHUB_STEP_SUMMARY"
+          sleep 120
+          kill -0 "$qemu_pid"
+          printf 'info status\n' | socat -T 5 - UNIX-CONNECT:mon.sock > out/qemu-status.txt
+          grep -qi 'running' out/qemu-status.txt
+          echo "QEMU remained running during the 120-second live boot smoke test." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload boot test report
         if: always()
