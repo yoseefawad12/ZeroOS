@@ -179,7 +179,7 @@ Comment=Open GitHub in the browser
 Exec=xdg-open https://github.com
 Icon=web-browser
 Terminal=false
-Categories=Network;Development;
+Categories=Network;Development;X-ZeroOS-Development;
 EOF
 cat > /usr/share/applications/zeroos-gh-auth.desktop <<'EOF'
 [Desktop Entry]
@@ -189,7 +189,7 @@ Comment=Sign in to GitHub CLI with your own account
 Exec=zeroos-open-tool gh gh
 Icon=utilities-terminal
 Terminal=false
-Categories=Development;
+Categories=Development;X-ZeroOS-Development;
 EOF
 HOOK
 chmod 755 config/hooks/normal/0950-zeroos-native-menu.hook.chroot
@@ -197,6 +197,8 @@ chmod 755 config/hooks/normal/0950-zeroos-native-menu.hook.chroot
 cat > "$R/usr/local/bin/zeroos-first-login" <<'FIRST'
 #!/bin/bash
 set -u
+[ -e "$HOME/.config/zeroos-first-login-done" ] && exit 0
+mkdir -p "$HOME/.config"
 xfconf-query -c xsettings -p /Net/ThemeName --create -t string -s Adwaita-dark 2>/dev/null || true
 xfconf-query -c xsettings -p /Net/IconThemeName --create -t string -s Papirus-Dark 2>/dev/null || true
 xfconf-query -c xsettings -p /Gtk/FontName --create -t string -s "JetBrains Mono 10" 2>/dev/null || true
