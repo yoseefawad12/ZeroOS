@@ -136,7 +136,7 @@ done
 cat > config/hooks/normal/0950-zeroos-native-menu.hook.chroot <<'HOOK'
 #!/bin/bash
 set -euo pipefail
-mkdir -p /usr/share/applications/zeroos
+mkdir -p /usr/share/applications
 while IFS='|' read -r group package command kind description; do
  [[ -n "$group" && -n "$command" ]] || continue
  command -v "$command" >/dev/null 2>&1 || continue
@@ -153,7 +153,7 @@ while IFS='|' read -r group package command kind description; do
   *) cat=X-ZeroOS-System ;;
  esac
  safe="$(printf '%s' "$command" | tr -c 'A-Za-z0-9._-' '_')"
- file="/usr/share/applications/zeroos/$safe.desktop"
+ file="/usr/share/applications/zeroos-$safe.desktop"
  if [[ "$kind" == gui ]]; then
   exec_line="$command"; term=false
  else
