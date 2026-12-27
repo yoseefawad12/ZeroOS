@@ -4,9 +4,9 @@
 
 ## Desktop direction
 
-The redesigned desktop uses XFCE as the actual system environment, with a dark ZeroOS visual identity, a custom cyber-security wallpaper, a tuned terminal profile, and native application-menu categories rather than a separate all-in-one launcher application.
+The redesigned desktop uses XFCE as the actual system environment, with a persistent ZeroOS sidebar dock, cascading system menus, a bottom quick dock, a custom cyber-security wallpaper, translucent dark styling, and a tuned terminal profile. The sidebar is started automatically with the desktop; it is not a separate launcher window that the user must open.
 
-The **ZeroOS Security** menu is organized into:
+The persistent **ZERO OS** sidebar provides Dashboard, Offensive Security, Defensive Security, Digital Forensics, OSINT Intelligence, GitHub, Terminal, File Manager, and System Settings. Each security section opens a cascading tool menu. The **ZeroOS Security** application menu is also available from the desktop menu and is organized into:
 - Recon
 - Web Security
 - Wireless
