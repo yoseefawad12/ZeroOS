@@ -67,6 +67,8 @@ System|gparted|gparted|gui|Partition editor
 System|gufw|gufw|gui|Firewall configuration
 System|keepassxc|keepassxc|gui|Password manager
 Development|git|git|cli|Version control
+Development|git-cola|git-cola|gui|Graphical Git client
+Development|meld|meld|gui|Visual diff and merge
 Development|gh|gh|cli|GitHub CLI
 Development|git-lfs|git-lfs|cli|Large file support
 Development|curl|curl|cli|HTTP and API requests
@@ -77,7 +79,7 @@ TOOLS
 
 cat >> config/package-lists/zeroos.list.chroot <<'PKGS'
 xfce4-whiskermenu-plugin xfce4-appfinder xfce4-panel xfce4-session
-xfce4-terminal xterm dbus-x11 exo-utils git git-lfs gh libsecret-tools
+xfce4-terminal xterm dbus-x11 exo-utils git git-lfs git-cola meld gh libsecret-tools
 fonts-firacode fonts-jetbrains-mono papirus-icon-theme
 network-manager-openvpn network-manager-openvpn-gnome
 PKGS
@@ -141,16 +143,16 @@ while IFS='|' read -r group package command kind description; do
  [[ -n "$group" && -n "$command" ]] || continue
  command -v "$command" >/dev/null 2>&1 || continue
  case "$group" in
-  Recon) cat=X-ZeroOS-Recon ;;
-  Web) cat=X-ZeroOS-Web ;;
-  Wireless) cat=X-ZeroOS-Wireless ;;
-  Passwords) cat=X-ZeroOS-Passwords ;;
-  Network) cat=X-ZeroOS-Network ;;
-  "Blue Team") cat=X-ZeroOS-BlueTeam ;;
-  Forensics) cat=X-ZeroOS-Forensics ;;
-  "Reverse Engineering") cat=X-ZeroOS-Reverse ;;
-  Development) cat=X-ZeroOS-Development ;;
-  *) cat=X-ZeroOS-System ;;
+  Recon) cat=X-ZeroOS-Recon; icon=network-workgroup ;;
+  Web) cat=X-ZeroOS-Web; icon=applications-internet ;;
+  Wireless) cat=X-ZeroOS-Wireless; icon=network-wireless ;;
+  Passwords) cat=X-ZeroOS-Passwords; icon=dialog-password ;;
+  Network) cat=X-ZeroOS-Network; icon=network-wired ;;
+  "Blue Team") cat=X-ZeroOS-BlueTeam; icon=security-high ;;
+  Forensics) cat=X-ZeroOS-Forensics; icon=drive-harddisk ;;
+  "Reverse Engineering") cat=X-ZeroOS-Reverse; icon=applications-development ;;
+  Development) cat=X-ZeroOS-Development; icon=applications-development ;;
+  *) cat=X-ZeroOS-System; icon=preferences-system ;;
  esac
  safe="$(printf '%s' "$command" | tr -c 'A-Za-z0-9._-' '_')"
  file="/usr/share/applications/zeroos-$safe.desktop"
@@ -165,7 +167,7 @@ Type=Application
 Name=$command — $description
 Comment=$description
 Exec=$exec_line
-Icon=utilities-terminal
+Icon=$icon
 Terminal=$term
 Categories=Security;$cat;
 StartupNotify=false
@@ -301,7 +303,7 @@ cat >> config/hooks/normal/0950-zeroos-native-menu.hook.chroot <<'HOOK2'
 cat > /usr/local/bin/zeroos-gh-login <<'EOF'
 #!/bin/sh
 if command -v xfce4-terminal >/dev/null 2>&1; then
-  exec xfce4-terminal --title="GitHub CLI Login" --hold --command="bash -lc 'gh auth login; exec bash'"
+  exec xfce4-terminal --title="GitHub CLI Login" --hold --command="bash -lc 'gh auth login && gh auth setup-git; exec bash'"
 fi
 exec xterm -T "GitHub CLI Login" -e bash -lc 'gh auth login; exec bash'
 EOF
