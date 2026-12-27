@@ -52,6 +52,8 @@ jobs:
           unsquashfs -cat fs.squashfs usr/share/zeroos/tools.list > out/tools.list
           unsquashfs -cat fs.squashfs etc/xdg/menus/applications-merged/zeroos.menu > out/zeroos.menu
           unsquashfs -cat fs.squashfs usr/local/bin/zeroos-open-tool > out/terminal-launcher.py
+          unsquashfs -cat fs.squashfs usr/local/bin/zeroos-sidebar > out/zeroos-sidebar.py
+          unsquashfs -cat fs.squashfs etc/skel/.config/autostart/zeroos-sidebar.desktop > out/sidebar-autostart.desktop
           grep -q 'NAME="ZeroOS"' out/os-release
           grep -q 'X-ZeroOS-Recon' out/zeroos.menu
           grep -q 'X-ZeroOS-BlueTeam' out/zeroos.menu
@@ -59,6 +61,11 @@ jobs:
           grep -q 'sqlmap' out/tools.list
           grep -q 'gh auth login' <(unsquashfs -cat fs.squashfs usr/local/bin/zeroos-gh-login)
           grep -q 'xfce4-terminal' out/terminal-launcher.py
+          grep -q 'Offensive' out/zeroos-sidebar.py
+          grep -q 'Defensive' out/zeroos-sidebar.py
+          grep -q 'Digital Forensics' out/zeroos-sidebar.py
+          grep -q 'GitHub' out/zeroos-sidebar.py
+          grep -q 'zeroos-sidebar' out/sidebar-autostart.desktop
           test "$(wc -l < out/tools.list)" -ge 50
           printf 'ISO: %s\n' "$iso" >> "$GITHUB_STEP_SUMMARY"
           printf '\n### OS identity\n\n' >> "$GITHUB_STEP_SUMMARY"
