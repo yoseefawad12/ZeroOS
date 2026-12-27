@@ -310,3 +310,216 @@ EOF
 chmod 755 /usr/local/bin/zeroos-gh-login
 sed -i 's|Exec=zeroos-open-tool gh gh|Exec=zeroos-gh-login|' /usr/share/applications/zeroos-gh-auth.desktop
 HOOK2
+
+
+# Persistent desktop navigation: this is started by XFCE as a dock, not opened
+# as a separate launcher window. Each section opens a cascading tool menu.
+cat > "$R/usr/local/bin/zeroos-sidebar" <<'PY'
+#!/usr/bin/python3
+import os, shutil, subprocess, gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, Gdk
+
+TOOLS = []
+try:
+    with open("/usr/share/zeroos/tools.list", encoding="utf-8") as handle:
+        for line in handle:
+            parts = line.strip().split("|", 4)
+            if len(parts) == 5:
+                TOOLS.append(parts)
+except OSError:
+    pass
+
+CSS = b"""
+window.zeroos-sidebar {
+  background-color: rgba(5, 12, 25, 0.94);
+  border: 1px solid rgba(44, 235, 210, 0.42);
+  border-radius: 18px;
+}
+label.brand {
+  color: #e9fbff; font-family: 'JetBrains Mono'; font-size: 19px;
+  font-weight: 900; letter-spacing: 2px;
+}
+label.tagline { color: #42e8d5; font-family: 'JetBrains Mono'; font-size: 8px; }
+label.status { color: #42e8d5; font-family: 'JetBrains Mono'; font-size: 9px; }
+button.nav {
+  background-image: none; background-color: rgba(16, 31, 49, 0.72);
+  color: #dceaf6; border: 1px solid rgba(70, 111, 139, 0.32);
+  border-radius: 11px; padding: 9px 3px; box-shadow: none;
+}
+button.nav:hover, button.nav:focus {
+  background-image: none; background-color: rgba(20, 82, 91, 0.88);
+  border: 1px solid #42e8d5; color: #ffffff;
+}
+button.nav label { color: #dceaf6; font-family: 'JetBrains Mono'; font-size: 9px; }
+menu, menuitem {
+  background-color: #0b1728; color: #e6f2ff;
+  border: 1px solid rgba(66, 232, 213, 0.45);
+}
+menuitem:hover { background-color: #174e59; color: #ffffff; }
+separator { background-color: rgba(66, 232, 213, 0.35); }
+"""
+provider = Gtk.CssProvider()
+provider.load_from_data(CSS)
+Gtk.StyleContext.add_provider_for_screen(
+    Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+)
+
+def launch_tool(command, kind):
+    if kind == "gui":
+        if shutil.which(command):
+            subprocess.Popen([command])
+    else:
+        subprocess.Popen(["zeroos-open-tool", command, command])
+
+def add_item(menu, label, callback, icon=None):
+    item = Gtk.MenuItem(label=label)
+    if icon:
+        image = Gtk.Image.new_from_icon_name(icon, Gtk.IconSize.MENU)
+        item.set_image(image)
+        item.set_always_show_image(True)
+    item.connect("activate", callback)
+    menu.append(item)
+    return item
+
+def add_group(menu, group):
+    sub = Gtk.Menu()
+    for section, package, command, kind, description in TOOLS:
+        if section == group and shutil.which(command):
+            add_item(sub, command + "  —  " + description,
+                     lambda _item, c=command, k=kind: launch_tool(c, k),
+                     "utilities-terminal" if kind == "cli" else "application-x-executable")
+    if len(sub.get_children()) == 0:
+        add_item(sub, "No installed tools in this category",
+                 lambda _item: None, "dialog-information")
+    parent = Gtk.MenuItem(label=group)
+    parent.set_submenu(sub)
+    menu.append(parent)
+
+def make_menu(section):
+    menu = Gtk.Menu()
+    if section == "offensive":
+        for group in ["Recon", "Web", "Wireless", "Passwords"]:
+            add_group(menu, group)
+    elif section == "defensive":
+        for group in ["Blue Team", "Network", "System"]:
+            add_group(menu, group)
+    elif section == "forensics":
+        for group in ["Forensics", "Reverse Engineering"]:
+            add_group(menu, group)
+    elif section == "osint":
+        for command in ["whois", "dig", "whatweb", "exiftool", "nmap"]:
+            match = next((t for t in TOOLS if t[2] == command and shutil.which(command)), None)
+            if match:
+                add_item(menu, command + "  —  " + match[4],
+                         lambda _item, c=command: launch_tool(c, "cli"), "network-workgroup")
+    elif section == "github":
+        add_item(menu, "Open GitHub website",
+                 lambda _item: subprocess.Popen(["xdg-open", "https://github.com"]),
+                 "web-browser")
+        add_item(menu, "Sign in and configure Git",
+                 lambda _item: subprocess.Popen(["zeroos-gh-login"]), "utilities-terminal")
+        if shutil.which("git-cola"):
+            add_item(menu, "Git Cola",
+                     lambda _item: subprocess.Popen(["git-cola"]), "applications-development")
+    elif section == "dashboard":
+        add_item(menu, "System Task Manager",
+                 lambda _item: subprocess.Popen(["xfce4-taskmanager"]), "utilities-system-monitor")
+        add_item(menu, "Live Resource Monitor",
+                 lambda _item: subprocess.Popen(["zeroos-open-tool", "btop", "btop"])
+                 if shutil.which("btop") else None, "utilities-system-monitor")
+    elif section == "terminal":
+        terminal = shutil.which("xfce4-terminal") or shutil.which("xterm")
+        if terminal:
+            add_item(menu, "Open Terminal",
+                     lambda _item, t=terminal: subprocess.Popen([t]), "utilities-terminal")
+    elif section == "files":
+        add_item(menu, "Open File Manager",
+                 lambda _item: subprocess.Popen(["thunar"]), "system-file-manager")
+    elif section == "settings":
+        add_item(menu, "System Settings",
+                 lambda _item: subprocess.Popen(["xfce4-settings-manager"]), "preferences-system")
+    menu.show_all()
+    return menu
+
+class Sidebar(Gtk.Window):
+    def __init__(self):
+        Gtk.Window.__init__(self, title="ZERO OS")
+        self.set_name("zeroos-sidebar")
+        self.set_type_hint(Gdk.WindowTypeHint.DOCK)
+        self.set_decorated(False)
+        self.set_resizable(False)
+        self.set_keep_above(True)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.set_stick(True)
+        self.set_opacity(0.96)
+        self.set_default_size(112, 790)
+        self.move(14, 92)
+        self.get_style_context().add_class("zeroos-sidebar")
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        root.set_border_width(9)
+        self.add(root)
+
+        brand = Gtk.Label()
+        brand.set_markup("<span foreground='#42e8d5'>ZERO</span><span foreground='#f1f8ff'>OS</span>")
+        brand.get_style_context().add_class("brand")
+        root.pack_start(brand, False, False, 4)
+        tagline = Gtk.Label(label="CYBER SYSTEM")
+        tagline.get_style_context().add_class("tagline")
+        root.pack_start(tagline, False, False, 0)
+        root.pack_start(Gtk.Separator(), False, False, 5)
+
+        buttons = [
+            ("⌂", "Dashboard", "dashboard"),
+            ("⌁", "Offensive", "offensive"),
+            ("◈", "Defensive", "defensive"),
+            ("▤", "Forensics", "forensics"),
+            ("◎", "OSINT", "osint"),
+            ("⌘", "GitHub", "github"),
+            ("$_", "Terminal", "terminal"),
+            ("▣", "Files", "files"),
+            ("⚙", "Settings", "settings"),
+        ]
+        for glyph, label, key in buttons:
+            button = Gtk.Button()
+            button.get_style_context().add_class("nav")
+            stack = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+            symbol = Gtk.Label(label=glyph)
+            symbol.set_markup("<span foreground='#42e8d5' size='x-large'>" + glyph + "</span>")
+            caption = Gtk.Label(label=label)
+            stack.pack_start(symbol, False, False, 0)
+            stack.pack_start(caption, False, False, 0)
+            button.add(stack)
+            button.connect("clicked", self.open_menu, key)
+            root.pack_start(button, False, False, 0)
+
+        root.pack_end(Gtk.Separator(), False, False, 4)
+        status = Gtk.Label(label="● ONLINE")
+        status.get_style_context().add_class("status")
+        root.pack_end(status, False, False, 5)
+        footer = Gtk.Label(label="ZERO / SEC")
+        footer.get_style_context().add_class("tagline")
+        root.pack_end(footer, False, False, 0)
+
+    def open_menu(self, button, key):
+        menu = make_menu(key)
+        menu.popup(None, None, None, None, 0, Gtk.get_current_event_time())
+
+window = Sidebar()
+window.connect("destroy", Gtk.main_quit)
+window.show_all()
+Gtk.main()
+PY
+chmod 755 "$R/usr/local/bin/zeroos-sidebar"
+
+cat > "$R/etc/skel/.config/autostart/zeroos-sidebar.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=ZERO OS Desktop Sidebar
+Comment=Persistent ZeroOS system navigation
+Exec=/usr/local/bin/zeroos-sidebar
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true
+EOF
