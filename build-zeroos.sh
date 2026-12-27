@@ -286,5 +286,8 @@ exit 0
 EOF
 chmod +x config/hooks/normal/0900-zeroos.hook.chroot
 
+# Apply the integrated ZeroOS desktop, menus, launchers, and tool catalog
+bash ../zeroos-customize.sh
+
 lb build 2>&1 | tee build.log
 echo "تم. ملف الـ ISO:"; ls -lh "$PWD"/*.iso
