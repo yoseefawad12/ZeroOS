@@ -30,8 +30,8 @@ jobs:
           qemu-system-x86_64 -enable-kvm -m 4096 -smp 2 -cdrom *.iso -boot d -vga std \
             -display none -monitor unix:mon.sock,server,nowait -daemonize
           mon() { echo "$1" | socat - unix-connect:mon.sock >/dev/null; sleep 3; }
-          sleep 20; mon "screendump menu.ppm"; mon "sendkey ret"
-          sleep 150; mon "screendump desktop.ppm"
+          sleep 20; mon "screendump $PWD/menu.ppm"; mon "sendkey ret"
+          sleep 150; mon "screendump $PWD/desktop.ppm"
           convert menu.ppm out/menu.png
           convert desktop.ppm out/desktop.png
       - name: Publish report
