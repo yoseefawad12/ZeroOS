@@ -224,3 +224,84 @@ OnlyShowIn=XFCE;
 X-GNOME-Autostart-enabled=true
 EOF
 rm -f "$R/etc/skel/Desktop/offensive.desktop" "$R/etc/skel/Desktop/defensive.desktop"
+
+
+# Replace the prototype wallpaper with a higher-contrast cyber workstation identity.
+cat > "$R/usr/share/zeroos/wallpaper.svg" <<'SVG'
+<svg xmlns="http://www.w3.org/2000/svg" width="2560" height="1440" viewBox="0 0 2560 1440">
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#050914"/><stop offset=".52" stop-color="#0b1424"/><stop offset="1" stop-color="#071b25"/></linearGradient>
+ <radialGradient id="aura"><stop stop-color="#00e5c4" stop-opacity=".22"/><stop offset="1" stop-color="#00e5c4" stop-opacity="0"/></radialGradient>
+ <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#26f0d0"/><stop offset="1" stop-color="#7666ff"/></linearGradient>
+ <pattern id="grid" width="54" height="54" patternUnits="userSpaceOnUse"><path d="M54 0H0V54" fill="none" stroke="#55d9d0" stroke-opacity=".07" stroke-width="1"/></pattern>
+ <filter id="glow"><feGaussianBlur stdDeviation="12" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="2560" height="1440" fill="url(#bg)"/><rect width="2560" height="1440" fill="url(#grid)"/>
+<circle cx="1900" cy="610" r="720" fill="url(#aura)"/>
+<g opacity=".26" fill="none" stroke="#22dfcf" stroke-width="2">
+ <path d="M0 250H380L520 390H900M0 310H340L500 470H780M2560 210H2200L2050 360H1800M2560 270H2260L2100 430H1880"/>
+ <path d="M120 1440V1180L300 1000H600M2450 1440V1190L2270 1010H2010"/>
+ <path d="M1000 0V150L1120 270H1300M1550 0V120L1430 240H1300"/>
+</g>
+<g fill="#26e6d1" opacity=".65">
+ <circle cx="380" cy="250" r="5"/><circle cx="900" cy="390" r="5"/><circle cx="2200" cy="210" r="5"/><circle cx="1800" cy="360" r="5"/><circle cx="300" cy="1000" r="5"/><circle cx="2270" cy="1010" r="5"/>
+</g>
+<g transform="translate(1840 650)" filter="url(#glow)">
+ <path d="M0 -370L300 -260V-40C300 170 165 310 0 390C-165 310 -300 170 -300 -40V-260Z" fill="#081521" fill-opacity=".42" stroke="url(#edge)" stroke-width="7"/>
+ <path d="M0 -275L215 -195V-45C215 115 120 225 0 285C-120 225 -215 115 -215 -45V-195Z" fill="none" stroke="#2cebd2" stroke-opacity=".55" stroke-width="2"/>
+ <path d="M-105 -10L-25 70L130 -105" fill="none" stroke="#46f4dc" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+ <circle cx="0" cy="-370" r="8" fill="#8e79ff"/><circle cx="300" cy="-40" r="8" fill="#8e79ff"/><circle cx="-300" cy="-40" r="8" fill="#8e79ff"/>
+</g>
+<g transform="translate(150 850)">
+ <text x="0" y="0" font-family="JetBrains Mono,DejaVu Sans Mono,monospace" font-size="150" font-weight="bold" letter-spacing="-5" fill="#e9f6ff">ZERO<tspan fill="#32e8d0">OS</tspan></text>
+ <path d="M5 55H710" stroke="url(#edge)" stroke-width="5"/>
+ <text x="8" y="120" font-family="JetBrains Mono,DejaVu Sans Mono,monospace" font-size="30" letter-spacing="9" fill="#a6bdd0">CYBERSECURITY WORKSTATION</text>
+ <text x="8" y="185" font-family="JetBrains Mono,DejaVu Sans Mono,monospace" font-size="19" letter-spacing="4" fill="#607f96">RECON  /  DEFENSE  /  FORENSICS  /  RESEARCH</text>
+</g>
+<g opacity=".45" font-family="JetBrains Mono,monospace" font-size="17" fill="#47d8cb">
+ <text x="150" y="180">[ ZEROOS SYSTEM INTERFACE ]</text><text x="150" y="215">STATUS: ONLINE</text>
+ <text x="2200" y="180">SECURE ENVIRONMENT</text><text x="2200" y="215">KERNEL / LINUX</text>
+</g>
+</svg>
+SVG
+
+mkdir -p "$R/etc/skel/.config/xfce4/terminal"
+cat > "$R/etc/skel/.config/xfce4/terminal/terminalrc" <<'TERM'
+[Configuration]
+FontName=JetBrains Mono 11
+MiscAlwaysShowTabs=TRUE
+MiscBell=FALSE
+MiscConfirmClose=TRUE
+MiscDefaultGeometry=112x32
+MiscMenubarDefault=FALSE
+MiscMouseAutohide=TRUE
+MiscToolbarDefault=FALSE
+ScrollingLines=10000
+ColorForeground=#dce8f5
+ColorBackground=#070d18
+ColorCursor=#32e8d0
+ColorPalette=#101827;#ff5c70;#35e0b1;#f5c76b;#5da9ff;#a78bfa;#35d6e8;#dce8f5;#53657a;#ff7188;#55f0c0;#ffdc88;#82bdff;#c4a8ff;#75efff;#ffffff
+TERM
+
+mkdir -p "$R/etc/lightdm"
+cat > "$R/etc/lightdm/lightdm-gtk-greeter.conf" <<'GREETER'
+[greeter]
+background=/usr/share/zeroos/wallpaper.svg
+theme-name=Adwaita-dark
+icon-theme-name=Papirus-Dark
+font-name=JetBrains Mono 10
+xft-antialias=true
+GREETER
+
+# GitHub CLI needs the user's own interactive login; never bake credentials into the ISO.
+cat >> config/hooks/normal/0950-zeroos-native-menu.hook.chroot <<'HOOK2'
+cat > /usr/local/bin/zeroos-gh-login <<'EOF'
+#!/bin/sh
+if command -v xfce4-terminal >/dev/null 2>&1; then
+  exec xfce4-terminal --title="GitHub CLI Login" --hold --command="bash -lc 'gh auth login; exec bash'"
+fi
+exec xterm -T "GitHub CLI Login" -e bash -lc 'gh auth login; exec bash'
+EOF
+chmod 755 /usr/local/bin/zeroos-gh-login
+sed -i 's|Exec=zeroos-open-tool gh gh|Exec=zeroos-gh-login|' /usr/share/applications/zeroos-gh-auth.desktop
+HOOK2
