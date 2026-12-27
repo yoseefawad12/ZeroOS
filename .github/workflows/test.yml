@@ -54,6 +54,11 @@ jobs:
           unsquashfs -cat fs.squashfs usr/local/bin/zeroos-open-tool > out/terminal-launcher.py
           unsquashfs -cat fs.squashfs usr/local/bin/zeroos-sidebar > out/zeroos-sidebar.py
           unsquashfs -cat fs.squashfs etc/skel/.config/autostart/zeroos-sidebar.desktop > out/sidebar-autostart.desktop
+          unsquashfs -cat fs.squashfs usr/share/zeroos/zeroday-logo.svg > out/zeroday-logo.svg
+          unsquashfs -cat fs.squashfs usr/share/zeroos/wallpaper.svg > out/zeroday-wallpaper.svg
+          unsquashfs -cat fs.squashfs usr/local/lib/zeroos_layout.py > out/zeroos_layout.py
+          unsquashfs -cat fs.squashfs usr/local/bin/zeroos-display-setup > out/zeroos-display-setup
+          unsquashfs -cat fs.squashfs etc/skel/.config/autostart/zeroos-display-setup.desktop > out/display-autostart.desktop
           grep -q 'NAME="ZeroOS"' out/os-release
           grep -q 'X-ZeroOS-Recon' out/zeroos.menu
           grep -q 'X-ZeroOS-BlueTeam' out/zeroos.menu
@@ -66,6 +71,27 @@ jobs:
           grep -q 'Digital Forensics' out/zeroos-sidebar.py
           grep -q 'GitHub' out/zeroos-sidebar.py
           grep -q 'zeroos-sidebar' out/sidebar-autostart.desktop
+          grep -q 'ZeroDay' out/zeroday-wallpaper.svg
+          grep -q 'M-80 -52L-8 18L-80 88' out/zeroday-wallpaper.svg
+          grep -q 'Zero' out/zeroos-sidebar.py
+          grep -q 'compute_layout(screen.get_width(), screen.get_height())' out/zeroos-sidebar.py
+          grep -q 'Gtk.ScrolledWindow' out/zeroos-sidebar.py
+          grep -q 'zeroday-logo.svg' out/zeroos-sidebar.py
+          grep -q 'xrandr --auto' out/zeroos-display-setup
+          grep -q 'zeroos-display-setup' out/display-autostart.desktop
+          python3 - <<'PY'
+          import importlib.util
+          spec = importlib.util.spec_from_file_location("zeroos_layout", "out/zeroos_layout.py")
+          module = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(module)
+          for width, height in [(800, 600), (1024, 600), (1280, 720), (1366, 768), (1920, 1080), (2560, 1440), (3840, 2160)]:
+              box = module.compute_layout(width, height)
+              assert box["x"] >= 0 and box["y"] >= 0, (width, height, box)
+              assert box["width"] > 0 and box["height"] > 0, (width, height, box)
+              assert box["x"] + box["width"] <= width, (width, height, box)
+              assert box["y"] + box["height"] <= height, (width, height, box)
+              print(f"{width}x{height}: sidebar {box['width']}x{box['height']} at {box['x']},{box['y']}")
+          PY
           test "$(wc -l < out/tools.list)" -ge 50
           printf 'ISO: %s\n' "$iso" >> "$GITHUB_STEP_SUMMARY"
           printf '\n### OS identity\n\n' >> "$GITHUB_STEP_SUMMARY"
