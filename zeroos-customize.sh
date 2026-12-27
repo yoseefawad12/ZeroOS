@@ -4,7 +4,27 @@ set -euo pipefail
 R="config/includes.chroot"
 mkdir -p config/package-lists config/hooks/normal "$R/usr/share/zeroos" \
  "$R/usr/share/desktop-directories" "$R/etc/xdg/menus/applications-merged" \
- "$R/usr/local/bin" "$R/etc/skel/.config/autostart"
+ "$R/usr/local/bin" "$R/etc/skel/.config/autostart" \
+
+# ZeroDay identity mark: shield containing a terminal prompt, never Kali artwork.
+cat > "$R/usr/share/zeroos/zeroday-logo.svg" <<'LOGO'
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+ <defs>
+  <linearGradient id="crest" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#50fff0"/><stop offset="1" stop-color="#168bd8"/></linearGradient>
+  <filter id="glow"><feGaussianBlur stdDeviation="7" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ </defs>
+ <g filter="url(#glow)">
+  <path d="M128 9L226 47V116C226 184 184 226 128 248C72 226 30 184 30 116V47Z" fill="#061321" fill-opacity=".82" stroke="url(#crest)" stroke-width="9" stroke-linejoin="round"/>
+  <path d="M128 31L205 61V116C205 169 173 204 128 225C83 204 51 169 51 116V61Z" fill="none" stroke="#39e8dc" stroke-opacity=".58" stroke-width="3"/>
+  <path d="M86 103L116 132L86 161" fill="none" stroke="#70fff2" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M133 163H171" fill="none" stroke="#70fff2" stroke-width="13" stroke-linecap="round"/>
+ </g>
+</svg>
+LOGO
+cp "$R/usr/share/zeroos/zeroday-logo.svg" "$R/usr/share/icons/hicolor/scalable/apps/zeroday.svg"
+cp "$R/usr/share/zeroos/zeroday-logo.svg" "$R/usr/share/pixmaps/zeroday.svg"
+
+ "$R/usr/share/icons/hicolor/scalable/apps" "$R/usr/share/pixmaps"
 
 cat > "$R/usr/share/zeroos/tools.list" <<'TOOLS'
 Recon|nmap|nmap|cli|Network and port discovery
@@ -231,41 +251,50 @@ rm -f "$R/etc/skel/Desktop/offensive.desktop" "$R/etc/skel/Desktop/defensive.des
 rm -f "$R/etc/skel/.config/autostart/zeroos.desktop"
 
 
-# Replace the prototype wallpaper with a higher-contrast cyber workstation identity.
+# ZeroDay cyber identity wallpaper: central terminal shield, no Kali emblem.
 cat > "$R/usr/share/zeroos/wallpaper.svg" <<'SVG'
 <svg xmlns="http://www.w3.org/2000/svg" width="2560" height="1440" viewBox="0 0 2560 1440">
 <defs>
- <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#050914"/><stop offset=".52" stop-color="#0b1424"/><stop offset="1" stop-color="#071b25"/></linearGradient>
- <radialGradient id="aura"><stop stop-color="#00e5c4" stop-opacity=".22"/><stop offset="1" stop-color="#00e5c4" stop-opacity="0"/></radialGradient>
- <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#26f0d0"/><stop offset="1" stop-color="#7666ff"/></linearGradient>
- <pattern id="grid" width="54" height="54" patternUnits="userSpaceOnUse"><path d="M54 0H0V54" fill="none" stroke="#55d9d0" stroke-opacity=".07" stroke-width="1"/></pattern>
- <filter id="glow"><feGaussianBlur stdDeviation="12" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#030711"/><stop offset=".52" stop-color="#081321"/><stop offset="1" stop-color="#061d27"/></linearGradient>
+ <radialGradient id="aura"><stop stop-color="#00e6d0" stop-opacity=".30"/><stop offset="1" stop-color="#00e6d0" stop-opacity="0"/></radialGradient>
+ <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#6bfff0"/><stop offset=".55" stop-color="#19cfe0"/><stop offset="1" stop-color="#796cff"/></linearGradient>
+ <pattern id="grid" width="52" height="52" patternUnits="userSpaceOnUse"><path d="M52 0H0V52" fill="none" stroke="#55d9d0" stroke-opacity=".075" stroke-width="1"/></pattern>
+ <filter id="glow"><feGaussianBlur stdDeviation="16" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
 </defs>
-<rect width="2560" height="1440" fill="url(#bg)"/><rect width="2560" height="1440" fill="url(#grid)"/>
-<circle cx="1900" cy="610" r="720" fill="url(#aura)"/>
-<g opacity=".26" fill="none" stroke="#22dfcf" stroke-width="2">
- <path d="M0 250H380L520 390H900M0 310H340L500 470H780M2560 210H2200L2050 360H1800M2560 270H2260L2100 430H1880"/>
- <path d="M120 1440V1180L300 1000H600M2450 1440V1190L2270 1010H2010"/>
- <path d="M1000 0V150L1120 270H1300M1550 0V120L1430 240H1300"/>
+<rect width="2560" height="1440" fill="url(#bg)"/>
+<rect width="2560" height="1440" fill="url(#grid)"/>
+<circle cx="1280" cy="570" r="650" fill="url(#aura)"/>
+<g fill="none" stroke="#22dfcf" stroke-opacity=".25" stroke-width="2">
+ <path d="M0 250H380L520 390H820M0 310H340L500 470H760M2560 210H2200L2050 360H1780M2560 270H2260L2100 430H1860"/>
+ <path d="M120 1440V1180L300 1000H680M2450 1440V1190L2270 1010H1900M980 0V150L1120 270H1280M1570 0V120L1430 240H1280"/>
 </g>
-<g fill="#26e6d1" opacity=".65">
- <circle cx="380" cy="250" r="5"/><circle cx="900" cy="390" r="5"/><circle cx="2200" cy="210" r="5"/><circle cx="1800" cy="360" r="5"/><circle cx="300" cy="1000" r="5"/><circle cx="2270" cy="1010" r="5"/>
+<g fill="#26e6d1" opacity=".7">
+ <circle cx="380" cy="250" r="5"/><circle cx="820" cy="390" r="5"/><circle cx="2200" cy="210" r="5"/><circle cx="1780" cy="360" r="5"/><circle cx="300" cy="1000" r="5"/><circle cx="2270" cy="1010" r="5"/>
 </g>
-<g transform="translate(1840 650)" filter="url(#glow)">
- <path d="M0 -370L300 -260V-40C300 170 165 310 0 390C-165 310 -300 170 -300 -40V-260Z" fill="#081521" fill-opacity=".42" stroke="url(#edge)" stroke-width="7"/>
- <path d="M0 -275L215 -195V-45C215 115 120 225 0 285C-120 225 -215 115 -215 -45V-195Z" fill="none" stroke="#2cebd2" stroke-opacity=".55" stroke-width="2"/>
- <path d="M-105 -10L-25 70L130 -105" fill="none" stroke="#46f4dc" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
- <circle cx="0" cy="-370" r="8" fill="#8e79ff"/><circle cx="300" cy="-40" r="8" fill="#8e79ff"/><circle cx="-300" cy="-40" r="8" fill="#8e79ff"/>
+<g transform="translate(1280 475) scale(1.12)" filter="url(#glow)">
+ <path d="M0 -315L250 -220V-40C250 135 140 250 0 320C-140 250 -250 135 -250 -40V-220Z" fill="#061321" fill-opacity=".72" stroke="url(#edge)" stroke-width="8" stroke-linejoin="round"/>
+ <path d="M0 -260L195 -186V-43C195 100 112 205 0 265C-112 205 -195 100 -195 -43V-186Z" fill="none" stroke="#35eee0" stroke-opacity=".58" stroke-width="3"/>
+ <path d="M-92 -10L-20 62L93 -88" fill="none" stroke="#49f4df" stroke-width="17" stroke-linecap="round" stroke-linejoin="round" opacity="0"/>
+ <path d="M-80 -52L-8 18L-80 88" fill="none" stroke="#70fff2" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+ <path d="M22 91H112" fill="none" stroke="#70fff2" stroke-width="20" stroke-linecap="round"/>
+ <circle cx="0" cy="-315" r="8" fill="#9b8cff"/><circle cx="250" cy="-40" r="8" fill="#9b8cff"/><circle cx="-250" cy="-40" r="8" fill="#9b8cff"/>
 </g>
-<g transform="translate(150 850)">
- <text x="0" y="0" font-family="JetBrains Mono,DejaVu Sans Mono,monospace" font-size="150" font-weight="bold" letter-spacing="-5" fill="#e9f6ff">ZERO<tspan fill="#32e8d0">OS</tspan></text>
- <path d="M5 55H710" stroke="url(#edge)" stroke-width="5"/>
- <text x="8" y="120" font-family="JetBrains Mono,DejaVu Sans Mono,monospace" font-size="30" letter-spacing="9" fill="#a6bdd0">CYBERSECURITY WORKSTATION</text>
- <text x="8" y="185" font-family="JetBrains Mono,DejaVu Sans Mono,monospace" font-size="19" letter-spacing="4" fill="#607f96">RECON  /  DEFENSE  /  FORENSICS  /  RESEARCH</text>
+<text x="1280" y="900" text-anchor="middle" font-family="JetBrains Mono,DejaVu Sans Mono,monospace" font-size="124" font-weight="bold" letter-spacing="2" fill="#eafaff">ZeroDay</text>
+<text x="1280" y="968" text-anchor="middle" font-family="JetBrains Mono,DejaVu Sans Mono,monospace" font-size="31" letter-spacing="11" fill="#48e9df">THINK LIKE AN ATTACKER</text>
+<g transform="translate(1940 535)">
+ <text x="0" y="0" font-family="JetBrains Mono,DejaVu Sans Mono,monospace" font-size="76" letter-spacing="8" fill="#20d9e7">ZERO OS</text>
+ <text x="6" y="58" font-family="JetBrains Mono,DejaVu Sans Mono,monospace" font-size="25" letter-spacing="4" fill="#b4d7e6">BUILT FOR SECURITY</text>
+ <text x="0" y="132" font-family="JetBrains Mono,DejaVu Sans Mono,monospace" font-size="23" fill="#42e8d5">Hack   •   Analyze   •   Defend</text>
+ <g font-family="JetBrains Mono,DejaVu Sans Mono,monospace" font-size="20" fill="#58e9e0">
+  <text x="0" y="280">&gt; No system is safe</text>
+  <text x="0" y="320">&gt; No network is secure</text>
+  <text x="0" y="360">&gt; ZeroDay gives you the tools</text>
+  <text x="0" y="400">&gt; to find the truth.</text>
+ </g>
 </g>
-<g opacity=".45" font-family="JetBrains Mono,monospace" font-size="17" fill="#47d8cb">
- <text x="150" y="180">[ ZEROOS SYSTEM INTERFACE ]</text><text x="150" y="215">STATUS: ONLINE</text>
- <text x="2200" y="180">SECURE ENVIRONMENT</text><text x="2200" y="215">KERNEL / LINUX</text>
+<g opacity=".45" font-family="JetBrains Mono,monospace" font-size="18" fill="#47d8cb">
+ <text x="145" y="170">[ ZERODAY / ZEROOS DESKTOP ]</text><text x="145" y="205">STATUS: ONLINE</text>
+ <text x="2210" y="1280">SECURE ENVIRONMENT</text><text x="2210" y="1315">KERNEL / LINUX</text>
 </g>
 </svg>
 SVG
@@ -462,13 +491,22 @@ class Sidebar(Gtk.Window):
         root.set_border_width(9)
         self.add(root)
 
+        brand_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        try:
+            logo = Gtk.Image.new_from_file("/usr/share/zeroos/zeroday-logo.svg")
+            brand_row.pack_start(logo, False, False, 0)
+        except Exception:
+            pass
+        brand_text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         brand = Gtk.Label()
-        brand.set_markup("<span foreground='#42e8d5'>ZERO</span><span foreground='#f1f8ff'>OS</span>")
+        brand.set_markup("<span foreground='#42e8d5'>Zero</span><span foreground='#f1f8ff'>Day</span>")
         brand.get_style_context().add_class("brand")
-        root.pack_start(brand, False, False, 4)
-        tagline = Gtk.Label(label="CYBER SYSTEM")
+        brand_text.pack_start(brand, False, False, 0)
+        tagline = Gtk.Label(label="ZERO OS  •  CYBER SYSTEM")
         tagline.get_style_context().add_class("tagline")
-        root.pack_start(tagline, False, False, 0)
+        brand_text.pack_start(tagline, False, False, 0)
+        brand_row.pack_start(brand_text, True, True, 0)
+        root.pack_start(brand_row, False, False, 4)
         root.pack_start(Gtk.Separator(), False, False, 5)
 
         buttons = [
@@ -519,8 +557,8 @@ chmod 755 "$R/usr/local/bin/zeroos-sidebar"
 cat > "$R/etc/skel/.config/autostart/zeroos-sidebar.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application
-Name=ZERO OS Desktop Sidebar
-Comment=Persistent ZeroOS system navigation
+Name=ZeroDay Desktop Sidebar
+Comment=Persistent ZeroDay cybersecurity navigation
 Exec=/usr/local/bin/zeroos-sidebar
 OnlyShowIn=XFCE;
 X-GNOME-Autostart-enabled=true
