@@ -523,3 +523,7 @@ Exec=/usr/local/bin/zeroos-sidebar
 OnlyShowIn=XFCE;
 X-GNOME-Autostart-enabled=true
 EOF
+
+cat >> config/hooks/normal/0950-zeroos-native-menu.hook.chroot <<'HOOK3'
+python3 -m py_compile /usr/local/bin/zeroos-sidebar /usr/local/bin/zeroos-open-tool
+HOOK3
