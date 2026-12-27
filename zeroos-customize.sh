@@ -40,7 +40,6 @@ def compute_layout(screen_width, screen_height):
     return {"x": left, "y": top, "width": sidebar_width, "height": sidebar_height}
 PY
 
- "$R/usr/share/icons/hicolor/scalable/apps" "$R/usr/share/pixmaps"
 
 cat > "$R/usr/share/zeroos/tools.list" <<'TOOLS'
 Recon|nmap|nmap|cli|Network and port discovery
