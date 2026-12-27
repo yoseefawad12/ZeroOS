@@ -1,52 +1,106 @@
 name: Test ZeroOS ISO
+
 on:
   workflow_dispatch:
-  push:
-    paths: [.github/workflows/test.yml]
+    inputs:
+      build_run_id:
+        description: "Successful Build ZeroOS ISO workflow run ID"
+        required: true
+        type: string
+  workflow_run:
+    workflows: ["Build ZeroOS ISO"]
+    types: [completed]
+
 permissions:
-  contents: write
+  contents: read
   actions: read
+
+concurrency:
+  group: zeroos-boot-test
+  cancel-in-progress: true
+
 jobs:
   boot:
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
+      github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/download-artifact@v8
+      - name: Download ISO artifact
+        uses: actions/download-artifact@v8
         with:
           name: ZeroOS-ISO
-          run-id: 52067719762
+          run-id: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || inputs.build_run_id }}
           github-token: ${{ github.token }}
-      - name: Install tools
-        run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 squashfs-tools xorriso imagemagick socat
-      - name: Inspect
+
+      - name: Install inspection and emulation tools
         run: |
-          mkdir out
-          xorriso -osirrox on -indev *.iso -extract /live/filesystem.squashfs fs.squashfs
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-x86 squashfs-tools xorriso imagemagick socat
+
+      - name: Inspect ISO contents
+        shell: bash
+        run: |
+          set -euo pipefail
+          iso="$(find . -maxdepth 1 -type f -name '*.iso' -print -quit)"
+          test -n "$iso"
+          mkdir -p out
+          xorriso -osirrox on -indev "$iso" -extract /live/filesystem.squashfs fs.squashfs
           unsquashfs -cat fs.squashfs usr/share/zeroos/missing.txt > out/missing.txt
           unsquashfs -cat fs.squashfs usr/lib/os-release > out/os-release
-      - name: Boot
+          grep -q 'NAME="ZeroOS"' out/os-release
+          printf 'ISO: %s\n' "$iso" >> "$GITHUB_STEP_SUMMARY"
+          printf '\n### OS identity\n\n' >> "$GITHUB_STEP_SUMMARY"
+          grep -E '^(NAME|PRETTY_NAME|VERSION_ID)=' out/os-release >> "$GITHUB_STEP_SUMMARY"
+          printf '\n### Optional packages not installed\n\n' >> "$GITHUB_STEP_SUMMARY"
+          if [ -s out/missing.txt ]; then
+            sed 's/^/- /' out/missing.txt >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'None recorded.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Boot ISO with QEMU (portable TCG)
+        shell: bash
         run: |
-          sudo chmod 666 /dev/kvm
-          qemu-system-x86_64 -enable-kvm -m 4096 -smp 2 -cdrom *.iso -boot d -vga std \
-            -display none -monitor unix:mon.sock,server,nowait -daemonize
-          mon() { echo "$1" | socat - unix-connect:mon.sock >/dev/null; sleep 3; }
-          sleep 20; mon "screendump $PWD/menu.ppm"; mon "sendkey ret"
-          sleep 150; mon "screendump $PWD/desktop.ppm"
-          mon "sendkey alt-f2"; sleep 4
-          for c in z e r o o s minus h u b; do mon "sendkey $c"; done
-          mon "sendkey ret"; sleep 12
-          mon "screendump $PWD/hub.ppm"
-          convert hub.ppm out/hub.png
-          convert menu.ppm out/menu.png
-          convert desktop.ppm out/desktop.png
-      - name: Publish report
+          set -euo pipefail
+          iso="$(find . -maxdepth 1 -type f -name '*.iso' -print -quit)"
+          qemu-system-x86_64 \
+            -machine q35,accel=tcg \
+            -m 4096 -smp 2 \
+            -cdrom "$iso" -boot d \
+            -display none \
+            -monitor unix:mon.sock,server=on,wait=off \
+            -serial file:serial.log \
+            -no-reboot -no-shutdown -daemonize
+
+          for _ in $(seq 1 60); do
+            [ -S mon.sock ] && break
+            sleep 1
+          done
+          test -S mon.sock
+
+          monitor() {
+            printf '%s\n' "$1" | socat -T 10 - UNIX-CONNECT:mon.sock
+          }
+
+          sleep 25
+          monitor "screendump out/boot-menu.ppm"
+          monitor "sendkey ret"
+          sleep 180
+          monitor "screendump out/desktop.ppm"
+          convert out/boot-menu.ppm out/boot-menu.png
+          convert out/desktop.ppm out/desktop.png
+          test -s out/boot-menu.png
+          test -s out/desktop.png
+          echo "QEMU stayed alive through the live-boot smoke test." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload boot test report
         if: always()
-        run: |
-          cp -r out /tmp/out
-          git config user.name ci
-          git config user.email ci@users.noreply.github.com
-          git switch --orphan report
-          cp /tmp/out/* .
-          git add $(ls /tmp/out)
-          git commit -m "test report"
-          git push -f origin report
+        uses: actions/upload-artifact@v7
+        with:
+          name: ZeroOS-boot-report-${{ github.run_id }}
+          path: |
+            out/
+            serial.log
+          if-no-files-found: warn
