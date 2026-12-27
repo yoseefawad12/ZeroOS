@@ -1,0 +1,226 @@
+#!/bin/bash
+# Runs from zeroos-build after lb config and before lb build.
+set -euo pipefail
+R="config/includes.chroot"
+mkdir -p config/package-lists config/hooks/normal "$R/usr/share/zeroos" \
+ "$R/usr/share/desktop-directories" "$R/etc/xdg/menus/applications-merged" \
+ "$R/usr/local/bin" "$R/etc/skel/.config/autostart"
+
+cat > "$R/usr/share/zeroos/tools.list" <<'TOOLS'
+Recon|nmap|nmap|cli|Network and port discovery
+Recon|masscan|masscan|cli|High-speed port scanner
+Recon|arp-scan|arp-scan|cli|Local network discovery
+Recon|dnsutils|dig|cli|DNS diagnostics
+Recon|whois|whois|cli|Domain registration lookup
+Recon|traceroute|traceroute|cli|Network route tracing
+Recon|netcat-openbsd|nc|cli|TCP and UDP utility
+Recon|socat|socat|cli|Advanced socket relay
+Web|sqlmap|sqlmap|cli|SQL injection testing
+Web|nikto|nikto|cli|Web server assessment
+Web|gobuster|gobuster|cli|Content and directory discovery
+Web|ffuf|ffuf|cli|Web fuzzing
+Web|dirb|dirb|cli|Web content scanner
+Web|whatweb|whatweb|cli|Web technology fingerprinting
+Web|wapiti|wapiti|cli|Web vulnerability scanner
+Web|mitmproxy|mitmproxy|cli|HTTP traffic inspection proxy
+Wireless|aircrack-ng|aircrack-ng|cli|Wireless security auditing
+Wireless|wifite|wifite|cli|Wireless audit automation
+Wireless|reaver|reaver|cli|WPS security auditing
+Wireless|kismet|kismet|cli|Wireless network discovery
+Wireless|bettercap|bettercap|cli|Network protocol analysis
+Wireless|hping3|hping3|cli|Packet crafting and testing
+Wireless|python3-scapy|scapy|cli|Interactive packet manipulation
+Passwords|hydra|hydra|cli|Online authentication auditing
+Passwords|john|john|cli|Password hash auditing
+Passwords|hashcat|hashcat|cli|GPU password recovery
+Passwords|crunch|crunch|cli|Wordlist generation
+Passwords|cewl|cewl|cli|Targeted wordlist generation
+Network|wireshark|wireshark|gui|Graphical packet analysis
+Network|tshark|tshark|cli|Command-line packet analysis
+Network|tcpdump|tcpdump|cli|Packet capture
+Network|proxychains4|proxychains4|cli|Proxy chaining
+Network|tor|tor|cli|Tor network service
+Network|openvpn|openvpn|cli|VPN client
+Network|wireguard-tools|wg|cli|WireGuard networking
+Blue Team|suricata|suricata|cli|Network intrusion detection
+Blue Team|snort|snort|cli|Network intrusion detection
+Blue Team|fail2ban|fail2ban-client|cli|Brute-force defense
+Blue Team|lynis|lynis|cli|Linux security auditing
+Blue Team|rkhunter|rkhunter|cli|Rootkit checks
+Blue Team|chkrootkit|chkrootkit|cli|Rootkit checks
+Blue Team|clamav|clamscan|cli|Malware scanning
+Blue Team|aide|aide|cli|File integrity monitoring
+Blue Team|yara|yara|cli|Malware pattern matching
+Blue Team|auditd|auditctl|cli|System audit events
+Forensics|sleuthkit|fls|cli|Digital forensic toolkit
+Forensics|testdisk|testdisk|cli|Partition recovery
+Forensics|foremost|foremost|cli|File carving
+Forensics|binwalk|binwalk|cli|Firmware analysis
+Forensics|libimage-exiftool-perl|exiftool|cli|Metadata inspection
+Reverse Engineering|gdb|gdb|cli|Native debugger
+Reverse Engineering|radare2|r2|cli|Reverse engineering framework
+Reverse Engineering|strace|strace|cli|System call tracing
+Reverse Engineering|ltrace|ltrace|cli|Library call tracing
+System|htop|htop|cli|Process monitor
+System|btop|btop|cli|Resource monitor
+System|gparted|gparted|gui|Partition editor
+System|gufw|gufw|gui|Firewall configuration
+System|keepassxc|keepassxc|gui|Password manager
+Development|git|git|cli|Version control
+Development|gh|gh|cli|GitHub CLI
+Development|git-lfs|git-lfs|cli|Large file support
+Development|curl|curl|cli|HTTP and API requests
+Development|wget|wget|cli|File retrieval
+Development|jq|jq|cli|JSON processing
+Development|python3-venv|python3|cli|Python environments
+TOOLS
+
+cat >> config/package-lists/zeroos.list.chroot <<'PKGS'
+xfce4-whiskermenu-plugin xfce4-appfinder xfce4-panel xfce4-session
+xfce4-terminal xterm dbus-x11 exo-utils git git-lfs gh libsecret-tools
+fonts-firacode fonts-jetbrains-mono papirus-icon-theme
+network-manager-openvpn network-manager-openvpn-gnome
+PKGS
+
+cat > "$R/usr/local/bin/zeroos-open-tool" <<'PY'
+#!/usr/bin/python3
+import shlex, shutil, subprocess, sys
+if len(sys.argv) < 3:
+    raise SystemExit("Usage: zeroos-open-tool TITLE COMMAND")
+title, command = sys.argv[1], sys.argv[2]
+terminal = shutil.which("xfce4-terminal") or shutil.which("xterm")
+if not terminal:
+    raise SystemExit("No terminal emulator is installed")
+if not shutil.which(command):
+    script = "echo " + shlex.quote(command + " is not installed") + "; exec bash"
+else:
+    script = shlex.quote(command) + " --help 2>&1; echo; echo 'ZeroOS terminal session'; exec bash"
+if terminal.endswith("xterm"):
+    subprocess.Popen([terminal, "-T", title, "-e", "bash", "-lc", script])
+else:
+    subprocess.Popen([terminal, "--title=" + title, "--hold", "--command",
+                      "bash -lc " + shlex.quote(script)])
+PY
+chmod 755 "$R/usr/local/bin/zeroos-open-tool"
+
+cat > "$R/etc/xdg/menus/applications-merged/zeroos.menu" <<'XML'
+<!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN" "http://www.freedesktop.org/standards/menu-spec/1.0/menu.dtd">
+<Menu>
+ <Name>Applications</Name>
+ <Menu>
+  <Name>ZeroOS Security</Name><Directory>zeroos-security.directory</Directory>
+  <Menu><Name>Recon</Name><Directory>zeroos-recon.directory</Directory><Include><Category>X-ZeroOS-Recon</Category></Include></Menu>
+  <Menu><Name>Web Security</Name><Directory>zeroos-web.directory</Directory><Include><Category>X-ZeroOS-Web</Category></Include></Menu>
+  <Menu><Name>Wireless</Name><Directory>zeroos-wireless.directory</Directory><Include><Category>X-ZeroOS-Wireless</Category></Include></Menu>
+  <Menu><Name>Password Auditing</Name><Directory>zeroos-passwords.directory</Directory><Include><Category>X-ZeroOS-Passwords</Category></Include></Menu>
+  <Menu><Name>Network Analysis</Name><Directory>zeroos-network.directory</Directory><Include><Category>X-ZeroOS-Network</Category></Include></Menu>
+  <Menu><Name>Blue Team</Name><Directory>zeroos-blue-team.directory</Directory><Include><Category>X-ZeroOS-BlueTeam</Category></Include></Menu>
+  <Menu><Name>Digital Forensics</Name><Directory>zeroos-forensics.directory</Directory><Include><Category>X-ZeroOS-Forensics</Category></Include></Menu>
+  <Menu><Name>Reverse Engineering</Name><Directory>zeroos-reverse.directory</Directory><Include><Category>X-ZeroOS-Reverse</Category></Include></Menu>
+  <Menu><Name>System</Name><Directory>zeroos-system.directory</Directory><Include><Category>X-ZeroOS-System</Category></Include></Menu>
+  <Menu><Name>Development</Name><Directory>zeroos-development.directory</Directory><Include><Category>X-ZeroOS-Development</Category></Include></Menu>
+ </Menu>
+</Menu>
+XML
+cat > "$R/usr/share/desktop-directories/zeroos-security.directory" <<'EOF'
+[Desktop Entry]
+Type=Directory
+Name=ZeroOS Security
+Icon=security-high
+EOF
+for item in 'recon|Recon' 'web|Web Security' 'wireless|Wireless' 'passwords|Password Auditing' 'network|Network Analysis' 'blue-team|Blue Team' 'forensics|Digital Forensics' 'reverse|Reverse Engineering' 'system|System' 'development|Development'; do
+ IFS='|' read -r id name <<< "$item"
+ printf '[Desktop Entry]\nType=Directory\nName=%s\nIcon=security-high\n' "$name" > "$R/usr/share/desktop-directories/zeroos-$id.directory"
+done
+
+cat > config/hooks/normal/0950-zeroos-native-menu.hook.chroot <<'HOOK'
+#!/bin/bash
+set -euo pipefail
+mkdir -p /usr/share/applications/zeroos
+while IFS='|' read -r group package command kind description; do
+ [[ -n "$group" && -n "$command" ]] || continue
+ command -v "$command" >/dev/null 2>&1 || continue
+ case "$group" in
+  Recon) cat=X-ZeroOS-Recon ;;
+  Web) cat=X-ZeroOS-Web ;;
+  Wireless) cat=X-ZeroOS-Wireless ;;
+  Passwords) cat=X-ZeroOS-Passwords ;;
+  Network) cat=X-ZeroOS-Network ;;
+  "Blue Team") cat=X-ZeroOS-BlueTeam ;;
+  Forensics) cat=X-ZeroOS-Forensics ;;
+  "Reverse Engineering") cat=X-ZeroOS-Reverse ;;
+  Development) cat=X-ZeroOS-Development ;;
+  *) cat=X-ZeroOS-System ;;
+ esac
+ safe="$(printf '%s' "$command" | tr -c 'A-Za-z0-9._-' '_')"
+ file="/usr/share/applications/zeroos/$safe.desktop"
+ if [[ "$kind" == gui ]]; then
+  exec_line="$command"; term=false
+ else
+  exec_line="zeroos-open-tool $command $command"; term=false
+ fi
+ cat > "$file" <<EOF
+[Desktop Entry]
+Type=Application
+Name=$command — $description
+Comment=$description
+Exec=$exec_line
+Icon=utilities-terminal
+Terminal=$term
+Categories=Security;$cat;
+StartupNotify=false
+EOF
+done < /usr/share/zeroos/tools.list
+cat > /usr/share/applications/zeroos-github.desktop <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=GitHub
+Comment=Open GitHub in the browser
+Exec=xdg-open https://github.com
+Icon=web-browser
+Terminal=false
+Categories=Network;Development;
+EOF
+cat > /usr/share/applications/zeroos-gh-auth.desktop <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=GitHub CLI Login
+Comment=Sign in to GitHub CLI with your own account
+Exec=zeroos-open-tool gh gh
+Icon=utilities-terminal
+Terminal=false
+Categories=Development;
+EOF
+HOOK
+chmod 755 config/hooks/normal/0950-zeroos-native-menu.hook.chroot
+
+cat > "$R/usr/local/bin/zeroos-first-login" <<'FIRST'
+#!/bin/bash
+set -u
+xfconf-query -c xsettings -p /Net/ThemeName --create -t string -s Adwaita-dark 2>/dev/null || true
+xfconf-query -c xsettings -p /Net/IconThemeName --create -t string -s Papirus-Dark 2>/dev/null || true
+xfconf-query -c xsettings -p /Gtk/FontName --create -t string -s "JetBrains Mono 10" 2>/dev/null || true
+xfconf-query -c xfwm4 -p /general/use_compositing --create -t bool -s true 2>/dev/null || true
+xfconf-query -c xfwm4 -p /general/show_dock_shadow --create -t bool -s true 2>/dev/null || true
+wall=/usr/share/zeroos/wallpaper.svg
+if [ -f "$wall" ]; then
+ props="$(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep 'last-image$' || true)"
+ if [ -n "$props" ]; then
+  while IFS= read -r p; do xfconf-query -c xfce4-desktop -p "$p" -s "$wall" 2>/dev/null || true; done <<< "$props"
+ else
+  xfconf-query -c xfce4-desktop -p /backdrop/screen0/monitor0/workspace0/last-image --create -t string -s "$wall" 2>/dev/null || true
+ fi
+fi
+xfdesktop --reload 2>/dev/null || true
+touch "$HOME/.config/zeroos-first-login-done"
+FIRST
+chmod 755 "$R/usr/local/bin/zeroos-first-login"
+cat > "$R/etc/skel/.config/autostart/zeroos-first-login.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=ZeroOS Desktop Setup
+Exec=/usr/local/bin/zeroos-first-login
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true
+EOF
+rm -f "$R/etc/skel/Desktop/offensive.desktop" "$R/etc/skel/Desktop/defensive.desktop"
