@@ -5,6 +5,8 @@ R="config/includes.chroot"
 mkdir -p config/package-lists config/hooks/normal "$R/usr/share/zeroos" \
  "$R/usr/share/desktop-directories" "$R/etc/xdg/menus/applications-merged" \
  "$R/usr/local/bin" "$R/etc/skel/.config/autostart" \
+ "$R/usr/share/icons/hicolor/scalable/apps" "$R/usr/share/pixmaps" \
+ "$R/usr/local/lib"
 
 # ZeroDay identity mark: shield containing a terminal prompt, never Kali artwork.
 cat > "$R/usr/share/zeroos/zeroday-logo.svg" <<'LOGO'
@@ -23,6 +25,20 @@ cat > "$R/usr/share/zeroos/zeroday-logo.svg" <<'LOGO'
 LOGO
 cp "$R/usr/share/zeroos/zeroday-logo.svg" "$R/usr/share/icons/hicolor/scalable/apps/zeroday.svg"
 cp "$R/usr/share/zeroos/zeroday-logo.svg" "$R/usr/share/pixmaps/zeroday.svg"
+
+cat > "$R/usr/local/lib/zeroos_layout.py" <<'PY'
+"""Resolution-aware geometry shared by the ZeroDay desktop shell."""
+def compute_layout(screen_width, screen_height):
+    width = max(320, int(screen_width))
+    height = max(240, int(screen_height))
+    sidebar_width = max(156, min(236, int(width * 0.18)))
+    top = max(24, int(height * 0.045))
+    bottom = max(56, int(height * 0.075))
+    available_height = max(1, height - top - bottom)
+    sidebar_height = min(available_height, max(180, int(height * 0.88)))
+    left = max(8, int(width * 0.012))
+    return {"x": left, "y": top, "width": sidebar_width, "height": sidebar_height}
+PY
 
  "$R/usr/share/icons/hicolor/scalable/apps" "$R/usr/share/pixmaps"
 
@@ -306,7 +322,7 @@ FontName=JetBrains Mono 11
 MiscAlwaysShowTabs=TRUE
 MiscBell=FALSE
 MiscConfirmClose=TRUE
-MiscDefaultGeometry=112x32
+MiscDefaultGeometry=96x26
 MiscMenubarDefault=FALSE
 MiscMouseAutohide=TRUE
 MiscToolbarDefault=FALSE
@@ -347,7 +363,9 @@ cat > "$R/usr/local/bin/zeroos-sidebar" <<'PY'
 #!/usr/bin/python3
 import os, shutil, subprocess, gi
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gtk, Gdk
+from gi.repository import Gtk, Gdk, GdkPixbuf
+sys.path.insert(0, "/usr/local/lib")
+from zeroos_layout import compute_layout
 
 TOOLS = []
 try:
@@ -374,7 +392,7 @@ label.status { color: #42e8d5; font-family: 'JetBrains Mono'; font-size: 9px; }
 button.nav {
   background-image: none; background-color: rgba(16, 31, 49, 0.72);
   color: #dceaf6; border: 1px solid rgba(70, 111, 139, 0.32);
-  border-radius: 11px; padding: 9px 3px; box-shadow: none;
+  border-radius: 9px; padding: 7px 8px; min-height: 24px; box-shadow: none;
 }
 button.nav:hover, button.nav:focus {
   background-image: none; background-color: rgba(20, 82, 91, 0.88);
@@ -483,18 +501,21 @@ class Sidebar(Gtk.Window):
         self.set_skip_pager_hint(True)
         self.set_stick(True)
         self.set_opacity(0.96)
-        self.set_default_size(112, 790)
-        self.move(14, 92)
+        screen = Gdk.Screen.get_default()
+        geometry = compute_layout(screen.get_width(), screen.get_height())
+        self.set_default_size(geometry["width"], geometry["height"])
+        self.move(geometry["x"], geometry["y"])
         self.get_style_context().add_class("zeroos-sidebar")
 
-        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        root.set_border_width(9)
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        root.set_border_width(8)
         self.add(root)
 
         brand_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        logo_path = "/usr/share/zeroos/zeroday-logo.svg"
         try:
-            logo = Gtk.Image.new_from_file("/usr/share/zeroos/zeroday-logo.svg")
-            brand_row.pack_start(logo, False, False, 0)
+            logo_pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(logo_path, 42, 42, True)
+            brand_row.pack_start(Gtk.Image.new_from_pixbuf(logo_pixbuf), False, False, 0)
         except Exception:
             pass
         brand_text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
@@ -507,33 +528,41 @@ class Sidebar(Gtk.Window):
         brand_text.pack_start(tagline, False, False, 0)
         brand_row.pack_start(brand_text, True, True, 0)
         root.pack_start(brand_row, False, False, 4)
-        root.pack_start(Gtk.Separator(), False, False, 5)
+        root.pack_start(Gtk.Separator(), False, False, 3)
+
+        nav_scroll = Gtk.ScrolledWindow()
+        nav_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        nav_scroll.set_shadow_type(Gtk.ShadowType.NONE)
+        nav_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+        nav_scroll.add(nav_box)
+        root.pack_start(nav_scroll, True, True, 0)
 
         buttons = [
             ("⌂", "Dashboard", "dashboard"),
-            ("⌁", "Offensive", "offensive"),
-            ("◈", "Defensive", "defensive"),
+            ("⌁", "Offensive Security", "offensive"),
+            ("◈", "Defensive Security", "defensive"),
             ("▤", "Digital Forensics", "forensics"),
-            ("◎", "OSINT", "osint"),
-            ("⌘", "GitHub", "github"),
+            ("◎", "OSINT Intelligence", "osint"),
+            ("⌘", "GitHub Hub", "github"),
             ("$_", "Terminal", "terminal"),
-            ("▣", "Files", "files"),
-            ("⚙", "Settings", "settings"),
+            ("▣", "File Manager", "files"),
+            ("⚙", "System Settings", "settings"),
         ]
         for glyph, label, key in buttons:
             button = Gtk.Button()
             button.get_style_context().add_class("nav")
-            stack = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+            button.set_relief(Gtk.ReliefStyle.NONE)
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=9)
             symbol = Gtk.Label(label=glyph)
-            symbol.set_markup("<span foreground='#42e8d5' size='x-large'>" + glyph + "</span>")
-            caption = Gtk.Label(label=label)
-            caption.set_line_wrap(True)
-            caption.set_max_width_chars(11)
-            stack.pack_start(symbol, False, False, 0)
-            stack.pack_start(caption, False, False, 0)
-            button.add(stack)
+            symbol.set_width_chars(2)
+            symbol.set_markup("<span foreground='#42e8d5' size='large'>" + glyph + "</span>")
+            caption = Gtk.Label(label=label, xalign=0)
+            caption.set_ellipsize(3)
+            row.pack_start(symbol, False, False, 0)
+            row.pack_start(caption, True, True, 0)
+            button.add(row)
             button.connect("clicked", self.open_menu, key)
-            root.pack_start(button, False, False, 0)
+            nav_box.pack_start(button, False, False, 0)
 
         root.pack_end(Gtk.Separator(), False, False, 4)
         status = Gtk.Label(label="● ONLINE")
@@ -564,6 +593,30 @@ OnlyShowIn=XFCE;
 X-GNOME-Autostart-enabled=true
 EOF
 
+cat > "$R/usr/local/bin/zeroos-display-setup" <<'DISPLAY'
+#!/bin/sh
+# Respect each connected monitor's preferred/native mode; never force a fixed resolution.
+command -v xrandr >/dev/null 2>&1 || exit 0
+for attempt in 1 2 3 4 5 6 7 8 9 10; do
+    if xrandr --query 2>/dev/null | grep -q ' connected'; then
+        xrandr --auto >/dev/null 2>&1 || true
+        exit 0
+    fi
+    sleep 1
+done
+exit 0
+DISPLAY
+chmod 755 "$R/usr/local/bin/zeroos-display-setup"
+cat > "$R/etc/skel/.config/autostart/zeroos-display-setup.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=ZeroOS Display Setup
+Comment=Use connected monitors' preferred modes
+Exec=/usr/local/bin/zeroos-display-setup
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true
+EOF
+
 cat >> config/hooks/normal/0950-zeroos-native-menu.hook.chroot <<'HOOK3'
-python3 -m py_compile /usr/local/bin/zeroos-sidebar /usr/local/bin/zeroos-open-tool
+python3 -m py_compile /usr/local/bin/zeroos-sidebar /usr/local/bin/zeroos-open-tool /usr/local/lib/zeroos_layout.py
 HOOK3
