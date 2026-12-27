@@ -226,6 +226,7 @@ OnlyShowIn=XFCE;
 X-GNOME-Autostart-enabled=true
 EOF
 rm -f "$R/etc/skel/Desktop/offensive.desktop" "$R/etc/skel/Desktop/defensive.desktop"
+rm -f "$R/etc/skel/.config/autostart/zeroos.desktop"
 
 
 # Replace the prototype wallpaper with a higher-contrast cyber workstation identity.
