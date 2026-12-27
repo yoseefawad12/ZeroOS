@@ -231,7 +231,7 @@ $fs_used / $fs_size  ($fs_used_perc%)
 ${fs_bar 6 /}
 
 ${color1}NETWORK${color}
-Down: $ downspeed  Up: $upspeed
+Down: ${downspeedf}  Up: ${upspeedf}
 ${hr 1}${color2}ZEROOS SECURITY ENVIRONMENT${color}
 ]];
 EOF
