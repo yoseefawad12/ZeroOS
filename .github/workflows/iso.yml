@@ -1,0 +1,35 @@
+name: Build ZeroOS ISO
+on:
+  workflow_dispatch:
+  push:
+    paths: [build-zeroos.sh, .github/workflows/iso.yml]
+permissions:
+  contents: write
+concurrency:
+  group: iso
+  cancel-in-progress: true
+jobs:
+  iso:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build ISO
+        shell: bash
+        run: docker run --rm --privileged -v "$PWD:/work" -w /work debian:trixie bash build-zeroos.sh 2>&1 | tee run.log
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ZeroOS-ISO
+          path: zeroos-build/*.iso
+          compression-level: 0
+          if-no-files-found: error
+      - name: Save error log
+        if: failure()
+        run: |
+          tail -n 400 run.log > /tmp/error.log
+          git config user.name ci
+          git config user.email ci@users.noreply.github.com
+          git switch --orphan logs
+          cp /tmp/error.log error.log
+          git add error.log
+          git commit -m "build error log"
+          git push -f origin logs
