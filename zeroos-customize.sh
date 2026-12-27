@@ -246,9 +246,15 @@ wall=/usr/share/zeroos/wallpaper.svg
 if [ -f "$wall" ]; then
  props="$(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep 'last-image$' || true)"
  if [ -n "$props" ]; then
-  while IFS= read -r p; do xfconf-query -c xfce4-desktop -p "$p" -s "$wall" 2>/dev/null || true; done <<< "$props"
+  while IFS= read -r p; do
+   xfconf-query -c xfce4-desktop -p "$p" -s "$wall" 2>/dev/null || true
+   monitor_path="${p%/workspace*/last-image}"
+   xfconf-query -c xfce4-desktop -p "$monitor_path/image-style" --create -t int -s 4 2>/dev/null || true
+  done <<< "$props"
  else
-  xfconf-query -c xfce4-desktop -p /backdrop/screen0/monitor0/workspace0/last-image --create -t string -s "$wall" 2>/dev/null || true
+  monitor_path=/backdrop/screen0/monitor0
+  xfconf-query -c xfce4-desktop -p "$monitor_path/workspace0/last-image" --create -t string -s "$wall" 2>/dev/null || true
+  xfconf-query -c xfce4-desktop -p "$monitor_path/image-style" --create -t int -s 4 2>/dev/null || true
  fi
 fi
 xfdesktop --reload 2>/dev/null || true
@@ -505,6 +511,7 @@ class Sidebar(Gtk.Window):
         geometry = compute_layout(screen.get_width(), screen.get_height())
         self.set_default_size(geometry["width"], geometry["height"])
         self.move(geometry["x"], geometry["y"])
+        screen.connect("size-changed", self.on_screen_size_changed)
         self.get_style_context().add_class("zeroos-sidebar")
 
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
@@ -571,6 +578,11 @@ class Sidebar(Gtk.Window):
         footer = Gtk.Label(label="ZERO / SEC")
         footer.get_style_context().add_class("tagline")
         root.pack_end(footer, False, False, 0)
+
+    def on_screen_size_changed(self, screen):
+        geometry = compute_layout(screen.get_width(), screen.get_height())
+        self.resize(geometry["width"], geometry["height"])
+        self.move(geometry["x"], geometry["y"])
 
     def open_menu(self, button, key):
         menu = make_menu(key)
