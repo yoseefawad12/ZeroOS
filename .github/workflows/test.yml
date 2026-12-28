@@ -164,9 +164,8 @@ jobs:
           gui_pid="$(cat gui-qemu.pid)"
           trap 'kill "$gui_pid" 2>/dev/null || true' EXIT
           sleep 150
-          printf 'screendump out/zer os-desktop.ppm\n' | socat -T 10 - UNIX-CONNECT:gui-mon.sock
-          test -s "out/zer os-desktop.ppm"
-          mv "out/zer os-desktop.ppm" out/zeroos-desktop.ppm
+          printf 'screendump out/zeroos-desktop.ppm\n' | socat -T 10 - UNIX-CONNECT:gui-mon.sock
+          test -s out/zeroos-desktop.ppm
           convert out/zeroos-desktop.ppm -resize 1280x720 out/zeroos-desktop.png
           tesseract out/zeroos-desktop.png out/desktop-ocr 2>/dev/null || true
           echo "Captured the graphical live desktop from QEMU." >> "$GITHUB_STEP_SUMMARY"
