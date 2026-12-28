@@ -114,7 +114,7 @@ TOOLS
 
 cat >> config/package-lists/zeroos.list.chroot <<'PKGS'
 xfce4-whiskermenu-plugin xfce4-appfinder xfce4-panel xfce4-session
-xfce4-terminal xterm dbus-x11 exo-utils git git-lfs git-cola meld gh libsecret-tools
+xfce4-terminal xterm dbus-x11 exo-utils python3-gi gir1.2-gtk-3.0 git git-lfs git-cola meld gh libsecret-tools
 fonts-firacode fonts-jetbrains-mono papirus-icon-theme
 network-manager-openvpn network-manager-openvpn-gnome
 PKGS
