@@ -4,7 +4,7 @@ set -euo pipefail
 R="config/includes.chroot"
 mkdir -p config/package-lists config/hooks/normal "$R/usr/share/zeroos" \
  "$R/usr/share/desktop-directories" "$R/etc/xdg/menus/applications-merged" \
- "$R/usr/local/bin" "$R/etc/skel/.config/autostart" \
+ "$R/usr/local/bin" "$R/etc/skel/.config/autostart" "$R/etc/xdg/autostart" \
  "$R/usr/share/icons/hicolor/scalable/apps" "$R/usr/share/pixmaps" \
  "$R/usr/local/lib"
 
@@ -606,6 +606,7 @@ Exec=/usr/local/bin/zeroos-sidebar
 OnlyShowIn=XFCE;
 X-GNOME-Autostart-enabled=true
 EOF
+install -m 644 "$R/etc/skel/.config/autostart/zeroos-sidebar.desktop" "$R/etc/xdg/autostart/zeroos-sidebar.desktop"
 
 cat > "$R/usr/local/bin/zeroos-display-setup" <<'DISPLAY'
 #!/bin/sh
@@ -630,6 +631,7 @@ Exec=/usr/local/bin/zeroos-display-setup
 OnlyShowIn=XFCE;
 X-GNOME-Autostart-enabled=true
 EOF
+install -m 644 "$R/etc/skel/.config/autostart/zeroos-display-setup.desktop" "$R/etc/xdg/autostart/zeroos-display-setup.desktop"
 
 cat >> config/hooks/normal/0950-zeroos-native-menu.hook.chroot <<'HOOK3'
 python3 -m py_compile /usr/local/bin/zeroos-sidebar /usr/local/bin/zeroos-open-tool /usr/local/lib/zeroos_layout.py
