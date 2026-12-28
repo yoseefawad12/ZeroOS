@@ -1,3 +1,4 @@
+# Rebuild after repairing graphical verification workflow
 # ZeroOS ISO build pipeline
 name: Build ZeroOS ISO
 on:
