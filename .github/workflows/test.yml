@@ -37,7 +37,7 @@ jobs:
       - name: Install inspection and emulation tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y qemu-system-x86 squashfs-tools xorriso imagemagick socat
+          sudo apt-get install -y qemu-system-x86 squashfs-tools xorriso imagemagick socat xvfb xterm tesseract-ocr
 
       - name: Inspect ISO contents
         shell: bash
@@ -54,6 +54,9 @@ jobs:
           unsquashfs -cat fs.squashfs usr/local/bin/zeroos-open-tool > out/terminal-launcher.py
           unsquashfs -cat fs.squashfs usr/local/bin/zeroos-sidebar > out/zeroos-sidebar.py
           unsquashfs -cat fs.squashfs etc/skel/.config/autostart/zeroos-sidebar.desktop > out/sidebar-autostart.desktop
+          unsquashfs -cat fs.squashfs etc/xdg/autostart/zeroos-sidebar.desktop > out/sidebar-global-autostart.desktop
+          unsquashfs -cat fs.squashfs etc/xdg/autostart/zeroos-first-login.desktop > out/first-login-global-autostart.desktop
+          unsquashfs -cat fs.squashfs etc/xdg/autostart/zeroos-display-setup.desktop > out/display-global-autostart.desktop
           unsquashfs -cat fs.squashfs usr/share/zeroos/zeroday-logo.svg > out/zeroday-logo.svg
           unsquashfs -cat fs.squashfs usr/share/zeroos/wallpaper.svg > out/zeroday-wallpaper.svg
           unsquashfs -cat fs.squashfs usr/local/lib/zeroos_layout.py > out/zeroos_layout.py
@@ -71,6 +74,187 @@ jobs:
           grep -q 'Digital Forensics' out/zeroos-sidebar.py
           grep -q 'GitHub' out/zeroos-sidebar.py
           grep -q 'zeroos-sidebar' out/sidebar-autostart.desktop
+          grep -q 'zeroos-sidebar' out/sidebar-global-autostart.desktop
+          grep -q 'zeroos-first-login' out/first-login-global-autostart.desktop
+          grep -q 'zeroos-display-setup' out/display-global-autostart.desktop
+          unsquashfs -cat fs.squashfs var/lib/dpkg/status > out/packages.status
+          grep -q '^Package: python3-gi
+          grep -q 'ZeroDay' out/zeroday-wallpaper.svg
+          grep -q 'M-80 -52L-8 18L-80 88' out/zeroday-wallpaper.svg
+          grep -q 'Zero' out/zeroos-sidebar.py
+          grep -q 'compute_layout(screen.get_width(), screen.get_height())' out/zeroos-sidebar.py
+          grep -q 'Gtk.ScrolledWindow' out/zeroos-sidebar.py
+          grep -q 'zeroday-logo.svg' out/zeroos-sidebar.py
+          grep -q 'xrandr --auto' out/zeroos-display-setup
+          grep -q 'zeroos-display-setup' out/display-autostart.desktop
+          python3 - <<'PY'
+          import importlib.util
+          spec = importlib.util.spec_from_file_location("zeroos_layout", "out/zeroos_layout.py")
+          module = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(module)
+          for width, height in [(800, 600), (1024, 600), (1280, 720), (1366, 768), (1920, 1080), (2560, 1440), (3840, 2160)]:
+              box = module.compute_layout(width, height)
+              assert box["x"] >= 0 and box["y"] >= 0, (width, height, box)
+              assert box["width"] > 0 and box["height"] > 0, (width, height, box)
+              assert box["x"] + box["width"] <= width, (width, height, box)
+              assert box["y"] + box["height"] <= height, (width, height, box)
+              print(f"{width}x{height}: sidebar {box['width']}x{box['height']} at {box['x']},{box['y']}")
+          PY
+          test "$(wc -l < out/tools.list)" -ge 50
+          printf 'ISO: %s\n' "$iso" >> "$GITHUB_STEP_SUMMARY"
+          printf '\n### OS identity\n\n' >> "$GITHUB_STEP_SUMMARY"
+          grep -E '^(NAME|PRETTY_NAME|VERSION_ID)=' out/os-release >> "$GITHUB_STEP_SUMMARY"
+          printf '\n### Optional packages not installed\n\n' >> "$GITHUB_STEP_SUMMARY"
+          if [ -s out/missing.txt ]; then
+            sed 's/^/- /' out/missing.txt >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'None recorded.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Boot ISO with QEMU (headless TCG smoke test)
+        shell: bash
+        run: |
+          set -euo pipefail
+          iso="$(find . -maxdepth 1 -type f -name '*.iso' -print -quit)"
+          qemu-system-x86_64 \
+            -machine q35,accel=tcg \
+            -m 4096 -smp 2 \
+            -cdrom "$iso" -boot d \
+            -display none \
+            -monitor unix:mon.sock,server=on,wait=off \
+            -serial file:serial.log \
+            -pidfile qemu.pid \
+            -no-reboot -no-shutdown -daemonize
+
+          for _ in $(seq 1 60); do
+            [ -S mon.sock ] && [ -s qemu.pid ] && break
+            sleep 1
+          done
+          test -S mon.sock
+          test -s qemu.pid
+          qemu_pid="$(cat qemu.pid)"
+          trap 'kill "$qemu_pid" 2>/dev/null || true' EXIT
+
+          sleep 120
+          kill -0 "$qemu_pid"
+          printf 'info status\n' | socat -T 5 - UNIX-CONNECT:mon.sock > out/qemu-status.txt
+          grep -qi 'running' out/qemu-status.txt
+          echo "QEMU remained running during the 120-second live boot smoke test." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Capture graphical ZeroOS desktop
+        shell: bash
+        run: |
+          set -euo pipefail
+          iso="$(find . -maxdepth 1 -type f -name '*.iso' -print -quit)"
+          mkdir -p out
+          xvfb-run -a qemu-system-x86_64 \
+            -machine q35,accel=tcg \
+            -m 4096 -smp 2 \
+            -cdrom "$iso" -boot d \
+            -display sdl \
+            -monitor unix:gui-mon.sock,server=on,wait=off \
+            -serial file:gui-serial.log \
+            -pidfile gui-qemu.pid \
+            -no-reboot -no-shutdown -daemonize
+          for _ in $(seq 1 60); do
+            [ -S gui-mon.sock ] && [ -s gui-qemu.pid ] && break
+            sleep 1
+          done
+          test -S gui-mon.sock
+          gui_pid="$(cat gui-qemu.pid)"
+          trap 'kill "$gui_pid" 2>/dev/null || true' EXIT
+          sleep 150
+          printf 'screendump out/zer os-desktop.ppm\n' | socat -T 10 - UNIX-CONNECT:gui-mon.sock
+          test -s "out/zer os-desktop.ppm"
+          mv "out/zer os-desktop.ppm" out/zeroos-desktop.ppm
+          convert out/zeroos-desktop.ppm -resize 1280x720 out/zeroos-desktop.png
+          tesseract out/zeroos-desktop.png out/desktop-ocr 2>/dev/null || true
+          echo "Captured the graphical live desktop from QEMU." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload boot test report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ZeroOS-boot-report-${{ github.run_id }}
+          path: |
+            out/
+            serial.log
+            gui-serial.log
+          if-no-files-found: warn
+ out/packages.status
+          grep -q '^Package: gir1.2-gtk-3.0
+          grep -q 'ZeroDay' out/zeroday-wallpaper.svg
+          grep -q 'M-80 -52L-8 18L-80 88' out/zeroday-wallpaper.svg
+          grep -q 'Zero' out/zeroos-sidebar.py
+          grep -q 'compute_layout(screen.get_width(), screen.get_height())' out/zeroos-sidebar.py
+          grep -q 'Gtk.ScrolledWindow' out/zeroos-sidebar.py
+          grep -q 'zeroday-logo.svg' out/zeroos-sidebar.py
+          grep -q 'xrandr --auto' out/zeroos-display-setup
+          grep -q 'zeroos-display-setup' out/display-autostart.desktop
+          python3 - <<'PY'
+          import importlib.util
+          spec = importlib.util.spec_from_file_location("zeroos_layout", "out/zeroos_layout.py")
+          module = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(module)
+          for width, height in [(800, 600), (1024, 600), (1280, 720), (1366, 768), (1920, 1080), (2560, 1440), (3840, 2160)]:
+              box = module.compute_layout(width, height)
+              assert box["x"] >= 0 and box["y"] >= 0, (width, height, box)
+              assert box["width"] > 0 and box["height"] > 0, (width, height, box)
+              assert box["x"] + box["width"] <= width, (width, height, box)
+              assert box["y"] + box["height"] <= height, (width, height, box)
+              print(f"{width}x{height}: sidebar {box['width']}x{box['height']} at {box['x']},{box['y']}")
+          PY
+          test "$(wc -l < out/tools.list)" -ge 50
+          printf 'ISO: %s\n' "$iso" >> "$GITHUB_STEP_SUMMARY"
+          printf '\n### OS identity\n\n' >> "$GITHUB_STEP_SUMMARY"
+          grep -E '^(NAME|PRETTY_NAME|VERSION_ID)=' out/os-release >> "$GITHUB_STEP_SUMMARY"
+          printf '\n### Optional packages not installed\n\n' >> "$GITHUB_STEP_SUMMARY"
+          if [ -s out/missing.txt ]; then
+            sed 's/^/- /' out/missing.txt >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'None recorded.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Boot ISO with QEMU (headless TCG smoke test)
+        shell: bash
+        run: |
+          set -euo pipefail
+          iso="$(find . -maxdepth 1 -type f -name '*.iso' -print -quit)"
+          qemu-system-x86_64 \
+            -machine q35,accel=tcg \
+            -m 4096 -smp 2 \
+            -cdrom "$iso" -boot d \
+            -display none \
+            -monitor unix:mon.sock,server=on,wait=off \
+            -serial file:serial.log \
+            -pidfile qemu.pid \
+            -no-reboot -no-shutdown -daemonize
+
+          for _ in $(seq 1 60); do
+            [ -S mon.sock ] && [ -s qemu.pid ] && break
+            sleep 1
+          done
+          test -S mon.sock
+          test -s qemu.pid
+          qemu_pid="$(cat qemu.pid)"
+          trap 'kill "$qemu_pid" 2>/dev/null || true' EXIT
+
+          sleep 120
+          kill -0 "$qemu_pid"
+          printf 'info status\n' | socat -T 5 - UNIX-CONNECT:mon.sock > out/qemu-status.txt
+          grep -qi 'running' out/qemu-status.txt
+          echo "QEMU remained running during the 120-second live boot smoke test." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload boot test report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ZeroOS-boot-report-${{ github.run_id }}
+          path: |
+            out/
+            serial.log
+          if-no-files-found: warn
+ out/packages.status
           grep -q 'ZeroDay' out/zeroday-wallpaper.svg
           grep -q 'M-80 -52L-8 18L-80 88' out/zeroday-wallpaper.svg
           grep -q 'Zero' out/zeroos-sidebar.py
