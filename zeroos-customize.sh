@@ -271,6 +271,7 @@ Exec=/usr/local/bin/zeroos-first-login
 OnlyShowIn=XFCE;
 X-GNOME-Autostart-enabled=true
 EOF
+install -m 644 "$R/etc/skel/.config/autostart/zeroos-first-login.desktop" "$R/etc/xdg/autostart/zeroos-first-login.desktop"
 rm -f "$R/etc/skel/Desktop/offensive.desktop" "$R/etc/skel/Desktop/defensive.desktop"
 rm -f "$R/etc/skel/.config/autostart/zeroos.desktop"
 
