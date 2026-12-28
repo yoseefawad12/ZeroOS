@@ -236,6 +236,9 @@ cat > "$R/usr/local/bin/zeroos-first-login" <<'FIRST'
 set -u
 [ -e "$HOME/.config/zeroos-first-login-done" ] && exit 0
 mkdir -p "$HOME/.config"
+# ZeroDay desktop replaces XFCE default panel and desktop shortcut clutter.
+xfconf-query -c xfce4-desktop -p /desktop-icons/style --create -t int -s 0 2>/dev/null || true
+(sleep 4; xfce4-panel --quit >/dev/null 2>&1 || true) &
 xfconf-query -c xsettings -p /Net/ThemeName --create -t string -s Adwaita-dark 2>/dev/null || true
 xfconf-query -c xsettings -p /Net/IconThemeName --create -t string -s Papirus-Dark 2>/dev/null || true
 xfconf-query -c xsettings -p /Gtk/FontName --create -t string -s "JetBrains Mono 10" 2>/dev/null || true
@@ -366,7 +369,7 @@ HOOK2
 # as a separate launcher window. Each section opens a cascading tool menu.
 cat > "$R/usr/local/bin/zeroos-sidebar" <<'PY'
 #!/usr/bin/python3
-import os, shutil, subprocess, gi
+import os, sys, shutil, subprocess, gi
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, Gdk, GdkPixbuf
 sys.path.insert(0, "/usr/local/lib")
