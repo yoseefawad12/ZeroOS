@@ -1,3 +1,4 @@
+# ZeroOS ISO build pipeline
 name: Build ZeroOS ISO
 on:
   workflow_dispatch:
