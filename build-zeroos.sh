@@ -1,5 +1,5 @@
 #!/bin/bash
-# ZeroOS 1.0 — شغّله على Debian 13:  sudo bash build-zeroos.sh
+# ZeroOS 1.1 — شغّله على Debian 13:  sudo bash build-zeroos.sh
 set -euo pipefail
 [ "$EUID" -eq 0 ] || { echo "شغّل السكريبت بـ sudo"; exit 1; }
 . /etc/os-release
@@ -273,7 +273,7 @@ apt-get update
 for p in $(grep -v '^#' /usr/share/zeroos/tools.list | cut -d'|' -f2); do
   apt-get install -y "$p" </dev/null || echo "$p" >> /usr/share/zeroos/missing.txt
 done
-sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="ZeroOS 1.0"/; s/^NAME=.*/NAME="ZeroOS"/' /usr/lib/os-release
+sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="ZeroOS 1.1"/; s/^NAME=.*/NAME="ZeroOS"/' /usr/lib/os-release
 [ -f /etc/ufw/ufw.conf ] && sed -i 's/^ENABLED=.*/ENABLED=yes/' /etc/ufw/ufw.conf
 systemctl disable suricata 2>/dev/null || true
 d=/usr/share/applications/calamares-install-debian.desktop
@@ -285,6 +285,9 @@ icon=$(find /usr/share/icons/Papirus/64x64/apps -name 'github*.svg' | sort | tai
 exit 0
 EOF
 chmod +x config/hooks/normal/0900-zeroos.hook.chroot
+
+# Apply the integrated ZeroOS desktop, menus, launchers, and tool catalog
+bash ../zeroos-customize.sh
 
 lb build 2>&1 | tee build.log
 echo "تم. ملف الـ ISO:"; ls -lh "$PWD"/*.iso

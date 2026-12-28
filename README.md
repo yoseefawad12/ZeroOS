@@ -1,19 +1,36 @@
 # ZeroOS
 
-**ZeroOS** is an independent, Debian-based Linux live system focused on cybersecurity learning, authorized security testing, and defensive operations. It uses the Linux kernel and a customized Debian 13 (Trixie) live-build foundation.
+**ZeroOS** is an experimental Debian-based cybersecurity workstation for authorized security testing, defensive operations, digital forensics, and security research.
 
-> **Project status:** early development / experimental. The ISO is a bootable prototype, not a production-hardened operating system. Hardware compatibility, installer behavior, persistence, and every bundled tool still require testing.
+## Desktop direction
 
-## What is included
+The redesigned desktop uses XFCE as the actual system environment, with a persistent ZeroOS sidebar dock, cascading system menus, a bottom quick dock, a custom cyber-security wallpaper, translucent dark styling, and a tuned terminal profile. The sidebar is started automatically with the desktop; it is not a separate launcher window that the user must open.
 
-- Debian 13 (Trixie), amd64, live ISO hybrid image.
-- XFCE desktop with a dark ZeroOS visual identity, custom wallpaper, Plank dock, and Conky system monitor.
-- ZeroOS Hub: categorized launcher for offensive-security and defensive tools.
-- Network and system utilities, browser, terminal, and graphical Wi-Fi/network support.
-- A package manifest at `/usr/share/zeroos/tools.list`; packages unavailable during image creation are recorded in `/usr/share/zeroos/missing.txt`.
-- Calamares installer package is included where available; installer branding and a complete install-to-disk workflow remain under validation.
+The persistent **ZERO OS** sidebar provides Dashboard, Offensive Security, Defensive Security, Digital Forensics, OSINT Intelligence, GitHub, Terminal, File Manager, and System Settings. Each security section opens a cascading tool menu. The **ZeroOS Security** application menu is also available from the desktop menu and is organized into:
+- Recon
+- Web Security
+- Wireless
+- Password Auditing
+- Network Analysis
+- Blue Team
+- Digital Forensics
+- Reverse Engineering
+- System
+- Development
 
-## Build the ISO
+Menu entries are generated only when their executable exists in the built image. Command-line tools open in the system terminal; graphical tools launch as desktop applications.
+
+## Included tool families
+
+The curated package list targets Debian 13 repositories and includes tools such as Nmap, Masscan, ARP Scan, SQLmap, Nikto, Gobuster, FFUF, WhatWeb, Wapiti, Aircrack-ng, Wifite, Reaver, Kismet, Bettercap, Hydra, John the Ripper, Hashcat, Wireshark, TShark, Tcpdump, Suricata, Snort, Fail2ban, Lynis, ClamAV, YARA, AIDE, Sleuth Kit, TestDisk, Foremost, Binwalk, GDB, Radare2, Git, and GitHub CLI.
+
+Package availability can vary with Debian repositories. The image records packages that could not be installed in `/usr/share/zeroos/missing.txt`; a tool is not advertised in the native menu unless its executable is present.
+
+## GitHub access
+
+Git and GitHub CLI are included. GitHub CLI must be authenticated by the person using the system; open **GitHub CLI Login** from the Development menu and complete `gh auth login`. No personal token or account credentials are embedded in the ISO. The GitHub desktop entry opens github.com in the browser.
+
+## Build
 
 Build on a clean Debian 13 (Trixie) amd64 machine or VM with internet access and sufficient disk space:
 
@@ -25,38 +42,17 @@ cd ZeroOS
 sudo bash build-zeroos.sh
 ```
 
-The script creates the live-build workspace in `zeroos-build/`. The ISO is written there when the build completes.
+The build creates the live-build workspace in `zeroos-build/` and writes the hybrid ISO there.
 
-## Boot and test
+GitHub Actions builds the ISO and runs filesystem checks plus a headless QEMU live-boot smoke test. A passing smoke test does not prove compatibility with all physical hardware or that every optional tool works correctly.
 
-1. Test the ISO in a virtual machine first (QEMU, VirtualBox, or VMware).
+## First boot and safety
+
+1. Test the ISO in a virtual machine before installing it on hardware.
 2. Allocate at least 4 GB RAM and 2 CPU cores for a useful desktop test.
-3. Verify networking, display resolution, audio, keyboard layout, Wi-Fi firmware, ZeroOS Hub, and the included tools.
+3. Verify display, network, Wi-Fi firmware, terminal, menu launchers, and the tools you intend to use.
 4. Do not install to a physical disk until you have verified the installer and backed up important data.
 
-GitHub Actions builds the ISO and runs an automated smoke test that inspects the filesystem and boots the image under QEMU. A successful smoke test confirms only that the image passed those automated checks; it is not a guarantee of compatibility with every physical machine.
+ZeroOS is an experimental prototype, not a production-hardened operating system. Installer behavior, persistence, secure boot, signed update delivery, hardware compatibility, and a full security review remain future work.
 
-## Repository layout
-
-```text
-.
-├── .github/workflows/iso.yml    # ISO build pipeline
-├── .github/workflows/test.yml   # ISO inspection and QEMU smoke test
-├── build-zeroos.sh              # Live-build configuration and customization
-└── README.md
-```
-
-## Use responsibly
-
-ZeroOS includes dual-use security tools. Use them only on systems and networks you own or have explicit permission to assess. You are responsible for complying with applicable laws and engagement rules.
-
-## Current limitations
-
-- The desktop and tool launcher are a first release prototype; some tools may not be installed if their packages are unavailable in Debian repositories.
-- The installer has not yet been validated end-to-end on physical hardware.
-- Persistence, secure boot, signed update delivery, release signing, hardware-specific drivers, accessibility, and a formal security review are not yet complete.
-- Tool availability depends on Debian package repositories and the build environment.
-
-## Contributing
-
-Please open an issue with reproducible steps, logs, hardware/VM details, and the expected behavior. Pull requests should include a concise description and test evidence.
+Use dual-use security tools only on systems and networks you own or have explicit permission to assess. You are responsible for complying with applicable laws and engagement rules.

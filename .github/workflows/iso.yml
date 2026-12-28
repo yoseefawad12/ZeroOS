@@ -1,8 +1,9 @@
+# ZeroOS ISO build pipeline
 name: Build ZeroOS ISO
 on:
   workflow_dispatch:
   push:
-    paths: [build-zeroos.sh, .github/workflows/iso.yml]
+    paths: [build-zeroos.sh, zeroos-customize.sh, .github/workflows/iso.yml]
 permissions:
   contents: write
 concurrency:
