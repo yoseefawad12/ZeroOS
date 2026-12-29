@@ -117,7 +117,7 @@ def flyout(button, commands):
     menu.popup_at_widget(button, Gdk.Gravity.NORTH_EAST, Gdk.Gravity.NORTH_WEST, None)
 
 def sidebar(sw, sh):
-    width = max(200, min(250, int(sw * 0.17)))
+    width = max(248, min(270, int(sw * 0.18)))
     win, box = shell_window(0, TOP, width, sh - TOP, Gdk.WindowTypeHint.DOCK,
                             [width, 0, 0, 0, TOP, sh, 0, 0, 0, 0, 0, 0])
     box.set_border_width(8)
@@ -246,7 +246,7 @@ class Monitor(Gtk.DrawingArea):
             text(90, y - 2, extra, 10, (0.6, 0.78, 0.9))
             graph(90, y + 26, w - 106, 22, self.hist[key], 1)
         text(16, 308, "NETWORK", 13, blue)
-        text(16, 332, "%s   ↓ %.0f KB/s   ↑ %.0f KB/s" % (self.iface, self.down, self.up), 10)
+        text(16, 332, "%s   Down %.0f KB/s   Up %.0f KB/s" % (self.iface, self.down, self.up), 10)
         graph(16, 376, w - 32, 34, self.hist["net"], max(max(self.hist["net"]), 1))
         text(16, 404, "IP", 11, blue); text(w - 120, 404, self.ip, 11)
 

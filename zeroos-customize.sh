@@ -193,6 +193,19 @@ if git clone --depth 1 https://github.com/trustedsec/social-engineer-toolkit /op
   printf '#!/bin/sh\ncd /opt/setoolkit && exec sudo python3 setoolkit "$@"\n' > /usr/local/bin/setoolkit
   chmod 755 /usr/local/bin/setoolkit
 else echo setoolkit >> $miss; fi
+apt-get install -y unzip pipx git </dev/null
+gh_bin() { # repo binary asset-regex
+  url=$(curl -fsSL "https://api.github.com/repos/$1/releases/latest" | grep -o "https://[^\"]*$3" | head -1)
+  rm -rf /tmp/x; mkdir -p /tmp/x
+  if [ -n "$url" ] && curl -fsSL "$url" -o /tmp/x/pkg && { unzip -oq /tmp/x/pkg -d /tmp/x || tar xzf /tmp/x/pkg -C /tmp/x; }; then
+    f=$(find /tmp/x -type f -name "$2" | head -1)
+    [ -n "$f" ] && install -m755 "$f" "/usr/local/bin/$2" && sed -i "/^$2\$/d" $miss
+  fi
+  rm -rf /tmp/x
+}
+gh_bin projectdiscovery/subfinder subfinder 'linux_amd64\.zip'
+gh_bin owasp-amass/amass amass 'linux_amd64\.\(zip\|tar\.gz\)'
+PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin pipx install git+https://github.com/laramies/theHarvester.git && sed -i '/^theharvester$/d' $miss
 echo "alias neofetch=fastfetch" >> /etc/bash.bashrc
 exit 0
 EXTRA
