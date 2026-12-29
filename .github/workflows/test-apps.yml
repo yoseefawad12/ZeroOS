@@ -15,7 +15,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: ZeroOS-ISO
-          run-id: 52498871348
+          run-id: 52502939966
           github-token: ${{ github.token }}
       - run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 imagemagick
       - name: Boot and click through the menus

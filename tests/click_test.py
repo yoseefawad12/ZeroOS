@@ -32,6 +32,6 @@ def shot(name):
 qmp("qmp_capabilities")
 time.sleep(20); key("ret"); time.sleep(130)
 click(112, 178); time.sleep(3); shot("flyout")
-click(285, 180); time.sleep(10); shot("tool")
+click(285, 204); time.sleep(10); shot("tool")
 key("alt", "f4"); time.sleep(4)
 click(80, 116); time.sleep(10); shot("hub")
