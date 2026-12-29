@@ -205,7 +205,7 @@ gh_bin() { # repo binary asset-regex
 }
 gh_bin projectdiscovery/subfinder subfinder 'linux_amd64\.zip'
 gh_bin owasp-amass/amass amass 'linux_amd64\.\(zip\|tar\.gz\)'
-PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin pipx install git+https://github.com/laramies/theHarvester.git && sed -i '/^theharvester$/d' $miss
+PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin pipx install git+https://github.com/laramies/theHarvester.git@4.11.1 && sed -i '/^theharvester$/d' $miss
 echo "alias neofetch=fastfetch" >> /etc/bash.bashrc
 exit 0
 EXTRA

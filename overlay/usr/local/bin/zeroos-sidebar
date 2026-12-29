@@ -251,7 +251,7 @@ class Monitor(Gtk.DrawingArea):
         text(16, 404, "IP", 11, blue); text(w - 120, 404, self.ip, 11)
 
 def monitor(sw, sh):
-    win, box = shell_window(sw - 266, TOP + 14, 252, 420, Gdk.WindowTypeHint.UTILITY)
+    win, box = shell_window(sw - 266, TOP + 14, 252, 420, Gdk.WindowTypeHint.NORMAL)
     win.set_keep_below(True)
     win.set_accept_focus(False)
     box.pack_start(Monitor(), True, True, 0)
