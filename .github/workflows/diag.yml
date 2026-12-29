@@ -10,7 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - run: |
-          docker run --rm debian:trixie bash -c 'apt-get update -qq >/dev/null && apt-get install -y -qq pipx git ca-certificates >/dev/null && PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin pipx install git+https://github.com/laramies/theHarvester.git; echo EXIT $?' > /tmp/diag.log 2>&1
+          docker run --rm debian:trixie bash -c 'apt-get update -qq >/dev/null && apt-get install -y -qq pipx git ca-certificates >/dev/null && PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin pipx install git+https://github.com/laramies/theHarvester.git@4.11.1; echo EXIT $?; theHarvester -h | head -5' > /tmp/diag.log 2>&1
           git config user.name ci
           git config user.email ci@users.noreply.github.com
           git switch --orphan report-diag
