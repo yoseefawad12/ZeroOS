@@ -1,0 +1,11 @@
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");
+@define-color theme_bg_color #07111f;
+@define-color theme_base_color #050d18;
+@define-color theme_selected_bg_color #0f7fb8;
+window, .background { background-color: #07111f; color: #d8efff; }
+.view, iconview, treeview.view, textview text, entry { background-color: #050d18; color: #d8efff; }
+headerbar, toolbar, menubar, .sidebar, .sidebar .view { background: #081526; }
+menu, tooltip { background-color: #081526; border: 1px solid #16b8f0; }
+menuitem:hover { background-color: #0f5f8a; }
+.xfce4-panel { background-color: #050c17; color: #d8efff; border-bottom: 1px solid #16b8f0; }
+.view:selected, iconview:selected, selection { background-color: #0f7fb8; color: #ffffff; }

@@ -4,7 +4,7 @@ name: Build ZeroOS ISO
 on:
   workflow_dispatch:
   push:
-    paths: [build-zeroos.sh, zeroos-customize.sh, .github/workflows/iso.yml]
+    paths: [build-zeroos.sh, zeroos-customize.sh, 'overlay/**', 'assets/**', .github/workflows/iso.yml]
 permissions:
   contents: write
 concurrency:
@@ -35,3 +35,37 @@ jobs:
           git add error.log
           git commit -m "build error log"
           git push -f origin logs
+
+  screenshot:
+    needs: iso
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with:
+          name: ZeroOS-ISO
+      - run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 imagemagick socat squashfs-tools xorriso
+      - name: Boot and capture the desktop
+        run: |
+          sudo chmod 666 /dev/kvm
+          mkdir out
+          iso=$(find . -name '*.iso' | head -1)
+          xorriso -osirrox on -indev "$iso" -extract /live/filesystem.squashfs fs.squashfs
+          unsquashfs -cat fs.squashfs usr/share/zeroos/missing.txt > out/missing.txt
+          qemu-system-x86_64 -enable-kvm -m 4096 -smp 4 -cdrom "$iso" -boot d -vga std -display none -monitor unix:mon.sock,server,nowait -daemonize
+          mon() { echo "$1" | socat - unix-connect:mon.sock >/dev/null; sleep 3; }
+          sleep 20; mon "sendkey ret"; sleep 130
+          mon "screendump $PWD/desk.ppm"
+          convert desk.ppm out/desktop.png
+      - name: Publish screenshot
+        run: |
+          cp -r out /tmp/out
+          rm -f fs.squashfs *.iso
+          git config user.name ci
+          git config user.email ci@users.noreply.github.com
+          git switch --orphan report-mockup
+          cp /tmp/out/* .
+          git add desktop.png missing.txt
+          git commit -m "desktop screenshot"
+          git push -f origin report-mockup

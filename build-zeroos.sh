@@ -13,7 +13,7 @@ lb config \
   --archive-areas "main contrib non-free non-free-firmware" \
   --binary-images iso-hybrid \
   --iso-volume ZeroOS --iso-application ZeroOS \
-  --bootappend-live "boot=live components username=zero user-fullname=ZeroOS hostname=zeroos"
+  --bootappend-live "boot=live components username=zeroos user-fullname=ZeroOS hostname=ZeroDay"
 
 R=config/includes.chroot
 XF=$R/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml
@@ -23,7 +23,7 @@ mkdir -p config/package-lists config/hooks/normal $R/usr/share/zeroos $R/usr/loc
 # ===== النظام الأساسي والواجهة =====
 tr ' ' '\n' > config/package-lists/zeroos.list.chroot <<'EOF'
 xorg xfce4 xfce4-terminal lightdm lightdm-gtk-greeter gnome-themes-extra
-network-manager network-manager-gnome sudo curl git gh firefox-esr plank conky-all htop btop gparted pavucontrol xfce4-power-manager xfce4-taskmanager
+network-manager network-manager-gnome sudo curl git gh firefox-esr htop btop gparted pavucontrol xfce4-power-manager xfce4-taskmanager
 python3-gi gir1.2-gtk-3.0 papirus-icon-theme fonts-noto-core librsvg2-common
 calamares calamares-settings-debian
 firmware-linux firmware-iwlwifi firmware-realtek firmware-atheros
@@ -95,7 +95,7 @@ def run(cmd, kind):
 
 def grid(section):
     flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True,
-                       min_children_per_line=4, max_children_per_line=4,
+                       min_children_per_line=2, max_children_per_line=4,
                        row_spacing=10, column_spacing=10, valign=Gtk.Align.START)
     for sec, _, cmd, kind, desc in TOOLS:
         if sec != section:
@@ -130,11 +130,13 @@ gh.connect("clicked", lambda _: subprocess.Popen(["xdg-open", "https://github.co
 top.pack_start(title, False, False, 0)
 top.pack_end(gh, False, False, 0)
 stack = Gtk.Stack()
-stack.add_titled(grid("off"), "off", "الأدوات الهجومية")
-stack.add_titled(grid("def"), "def", "الأدوات الدفاعية")
+for sec in dict.fromkeys(t[0] for t in TOOLS):
+    stack.add_titled(grid(sec), sec, sec)
+body = Gtk.Box(spacing=12)
+body.add(Gtk.StackSidebar(stack=stack))
+body.pack_start(stack, True, True, 0)
 root.add(top)
-root.add(Gtk.StackSwitcher(stack=stack, halign=Gtk.Align.CENTER))
-root.pack_start(stack, True, True, 0)
+root.pack_start(body, True, True, 0)
 root.add(Gtk.Label(label="ZeroOS Cybersecurity Workstation  •  استخدم الأدوات بإذن صريح فقط"))
 win.add(root)
 win.connect("destroy", Gtk.main_quit)
@@ -197,60 +199,6 @@ EOF
 printf '[Desktop Entry]\nType=Application\nName=ZeroOS setup\nExec=zeroos-firstrun\n' > $R/etc/skel/.config/autostart/zeroos.desktop
 chmod +x $R/usr/local/bin/*
 
-
-# ===== Dock and live system monitor =====
-cat > $R/usr/share/zeroos/conky.conf <<'EOF'
-conky.config = {
-  alignment = 'top_right', background = false, border_width = 0,
-  cpu_avg_samples = 2, default_color = 'd9f7f3', double_buffer = true,
-  draw_borders = false, draw_graph_borders = false, draw_outline = false,
-  draw_shades = false, gap_x = 34, gap_y = 42, maximum_width = 310,
-  net_avg_samples = 2, no_buffers = true, own_window = true,
-  own_window_argb_visual = true, own_window_argb_value = 145,
-  own_window_class = 'Conky', own_window_type = 'desktop',
-  own_window_hints = 'undecorated,below,sticky,skip_taskbar,skip_pager',
-  update_interval = 2, use_xft = true, xftalpha = 1,
-  font = 'DejaVu Sans Mono:size=10', color1 = '42e8d5', color2 = '9b8cff'
-};
-conky.text = [[
-${color1}ZEROOS / SYSTEM STATUS${color}
-${hr 1}${color2}HOST${color}  $nodename
-${color2}UPTIME${color}  $uptime
-${color2}KERNEL${color}  $kernel
-
-${color1}PROCESSOR${color}
-$cpu  ${cpubar 6}
-$freq_g GHz  |  $loadavg
-
-${color1}MEMORY${color}
-$mem / $memmax  ($memperc%)
-${membar 6}
-
-${color1}STORAGE${color}
-$fs_used / $fs_size  ($fs_used_perc%)
-${fs_bar 6 /}
-
-${color1}NETWORK${color}
-Down: ${downspeedf}  Up: ${upspeedf}
-${hr 1}${color2}ZEROOS SECURITY ENVIRONMENT${color}
-]];
-EOF
-cat > $R/etc/skel/.config/autostart/plank.desktop <<'EOF'
-[Desktop Entry]
-Type=Application
-Name=ZeroOS Dock
-Exec=plank
-OnlyShowIn=XFCE;
-X-GNOME-Autostart-enabled=true
-EOF
-cat > $R/etc/skel/.config/autostart/conky.desktop <<'EOF'
-[Desktop Entry]
-Type=Application
-Name=ZeroOS System Monitor
-Exec=conky --config=/usr/share/zeroos/conky.conf
-OnlyShowIn=XFCE;
-X-GNOME-Autostart-enabled=true
-EOF
 
 # ===== شاشة الإقلاع =====
 cp -a /usr/share/live/build/bootloaders config/

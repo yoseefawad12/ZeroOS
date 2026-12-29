@@ -1,0 +1,299 @@
+#!/usr/bin/python3
+"""ZeroDay shell: category sidebar, system monitor and dock."""
+import os, shutil, socket, subprocess, sys, time, math, gi
+gi.require_version("Gtk", "3.0")
+gi.require_version("GdkX11", "3.0")
+from gi.repository import Gtk, Gdk, GdkPixbuf, GdkX11, GLib
+
+PATHS = "/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin"
+TOP = 34
+GUI = {"wireshark", "gufw", "gparted", "keepassxc", "cherrytree", "flameshot", "mousepad", "codium", "git-cola", "meld"}
+RUN = {"msfconsole", "setoolkit", "btop", "recon-ng"}
+SECTIONS = [
+    ("Offensive Security", "security-low", [
+        ("Information Gathering", "nmap masscan amass theHarvester recon-ng subfinder arp-scan dig whois"),
+        ("Vulnerability Analysis", "nikto wapiti lynis"),
+        ("Web Application Testing", "sqlmap gobuster ffuf dirb whatweb mitmproxy"),
+        ("Password Attacks", "hydra john hashcat crunch cewl"),
+        ("Wireless Attacks", "aircrack-ng wifite reaver kismet"),
+        ("Exploitation Tools", "msfconsole setoolkit bettercap hping3 scapy"),
+        ("Post Exploitation", "nc socat proxychains4 tor")]),
+    ("Defensive Security", "security-high", [
+        ("Network Monitoring", "wireshark tshark tcpdump"),
+        ("Firewall & IDS", "gufw suricata snort fail2ban-client"),
+        ("Audit & Integrity", "lynis aide auditctl rkhunter chkrootkit"),
+        ("Malware Analysis", "clamscan yara")]),
+    ("Digital Forensics", "drive-harddisk", [
+        ("Disk & Files", "fls testdisk foremost binwalk exiftool"),
+        ("Reverse Engineering", "gdb r2 strace ltrace")]),
+    ("OSINT", "applications-internet", [
+        ("Domains", "amass subfinder whois dig"),
+        ("People & Web", "theHarvester recon-ng whatweb exiftool")]),
+    ("Reporting & Tools", "accessories-text-editor", [
+        ("Reporting", "cherrytree flameshot mousepad"),
+        ("Development", "codium git-cola meld"),
+        ("System", "gparted keepassxc btop")]),
+]
+CSS = b"""
+.zd { background-color: rgba(4,12,24,0.93); border: 1px solid rgba(25,200,255,0.55); border-radius: 10px; }
+.zd scrolledwindow, .zd viewport { background: transparent; }
+.zd button { background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 5px 8px; box-shadow: none; text-shadow: none; min-height: 18px; }
+.zd button:hover, .zd button.open { background: rgba(20,150,215,0.35); border-color: #19c8ff; }
+.zd label { color: #d8efff; font-size: 10pt; }
+.zd .sub label { color: #9fc6e0; font-size: 9pt; }
+.zd .brand { font-size: 15pt; font-weight: bold; letter-spacing: 2px; color: #eafaff; }
+.zd image { color: #19c8ff; }
+"""
+
+def icon(name, size, fallback="application-x-executable"):
+    if name.startswith("/") and os.path.exists(name):
+        return Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_size(name, size, size))
+    theme = Gtk.IconTheme.get_default()
+    img = Gtk.Image.new_from_icon_name(name if theme.has_icon(name) else fallback, Gtk.IconSize.BUTTON)
+    img.set_pixel_size(size)
+    return img
+
+def spawn(*argv):
+    if shutil.which(argv[0], path=PATHS):
+        subprocess.Popen(list(argv))
+
+def launch(cmd):
+    if cmd in GUI:
+        spawn(cmd)
+    elif cmd in RUN:
+        spawn("xfce4-terminal", "--title=" + cmd, "-x", cmd)
+    else:
+        spawn("zeroos-open-tool", cmd, cmd)
+
+def shell_window(x, y, w, h, hint, strut=None):
+    win = Gtk.Window(title="ZeroDay")
+    win.set_type_hint(hint)
+    win.set_decorated(False)
+    win.set_skip_taskbar_hint(True)
+    win.set_skip_pager_hint(True)
+    win.stick()
+    visual = win.get_screen().get_rgba_visual()
+    if visual:
+        win.set_visual(visual)
+    win.set_app_paintable(True)
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    box.get_style_context().add_class("zd")
+    win.add(box)
+    win.set_size_request(w, h)
+    win.move(x, y)
+    def reserve(widget):
+        if strut:
+            subprocess.run(["xprop", "-id", str(widget.get_window().get_xid()), "-f", "_NET_WM_STRUT_PARTIAL", "32c",
+                            "-set", "_NET_WM_STRUT_PARTIAL", ", ".join(map(str, strut))], check=False)
+    win.connect("map", reserve)
+    return win, box
+
+def row(text, icon_name, size=18, css=None, arrow=False):
+    button = Gtk.Button()
+    line = Gtk.Box(spacing=9)
+    line.pack_start(icon(icon_name, size), False, False, 0)
+    label = Gtk.Label(label=text, xalign=0)
+    label.set_ellipsize(3)
+    line.pack_start(label, True, True, 0)
+    if arrow:
+        line.pack_end(Gtk.Label(label="›"), False, False, 0)
+    button.add(line)
+    if css:
+        button.get_style_context().add_class(css)
+    return button
+
+def flyout(button, commands):
+    menu = Gtk.Menu()
+    found = [c for c in commands.split() if shutil.which(c, path=PATHS)]
+    for cmd in found:
+        item = Gtk.MenuItem(label=cmd)
+        item.connect("activate", lambda _i, c=cmd: launch(c))
+        menu.append(item)
+    if not found:
+        item = Gtk.MenuItem(label="No tools installed")
+        item.set_sensitive(False)
+        menu.append(item)
+    menu.show_all()
+    menu.popup_at_widget(button, Gdk.Gravity.NORTH_EAST, Gdk.Gravity.NORTH_WEST, None)
+
+def sidebar(sw, sh):
+    width = max(200, min(250, int(sw * 0.17)))
+    win, box = shell_window(0, TOP, width, sh - TOP, Gdk.WindowTypeHint.DOCK,
+                            [width, 0, 0, 0, TOP, sh, 0, 0, 0, 0, 0, 0])
+    box.set_border_width(8)
+    head = Gtk.Box(spacing=10)
+    head.set_border_width(6)
+    try:
+        head.add(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_size("/usr/share/zeroos/zeroday-logo.svg", 38, 38)))
+    except GLib.Error:
+        pass
+    brand = Gtk.Label(label="ZEROOS")
+    brand.get_style_context().add_class("brand")
+    head.add(brand)
+    box.pack_start(head, False, False, 4)
+    scroll = Gtk.ScrolledWindow()
+    scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+    nav = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+    scroll.add(nav)
+    box.pack_start(scroll, True, True, 0)
+
+    dash = row("Dashboard", "user-home")
+    dash.connect("clicked", lambda _b: spawn("zeroos-hub"))
+    nav.add(dash)
+    panels = []
+    def toggle(_b, index):
+        for i, (header, revealer) in enumerate(panels):
+            show = i == index and not revealer.get_reveal_child()
+            revealer.set_reveal_child(show)
+            getattr(header.get_style_context(), "add_class" if show else "remove_class")("open")
+    for index, (title, icon_name, groups) in enumerate(SECTIONS):
+        header = row(title, icon_name)
+        revealer = Gtk.Revealer()
+        subs = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        subs.set_margin_start(14)
+        for name, commands in groups:
+            sub = row(name, "go-next-symbolic", 12, "sub")
+            sub.connect("clicked", flyout, commands)
+            subs.add(sub)
+        revealer.add(subs)
+        header.connect("clicked", toggle, index)
+        nav.add(header)
+        nav.add(revealer)
+        panels.append((header, revealer))
+    panels[0][1].set_reveal_child(True)
+    panels[0][0].get_style_context().add_class("open")
+
+    nav.pack_start(Gtk.Separator(), False, False, 6)
+    links = [("GitHub", "github", ["xdg-open", "https://github.com"]),
+             ("Terminal", "utilities-terminal", ["xfce4-terminal"]),
+             ("File Manager", "system-file-manager", ["thunar"]),
+             ("Settings", "preferences-system", ["xfce4-settings-manager"])]
+    if os.path.exists("/run/live"):
+        links.append(("Install ZeroOS", "drive-harddisk", ["pkexec", "calamares"]))
+    for text, icon_name, argv in links:
+        button = row(text, icon_name)
+        button.connect("clicked", lambda _b, a=argv: spawn(*a))
+        nav.add(button)
+    return win
+
+class Monitor(Gtk.DrawingArea):
+    def __init__(self):
+        super().__init__()
+        self.hist = {k: [0.0] * 40 for k in ("cpu", "ram", "disk", "net")}
+        self.cpu_prev = self.net_prev = None
+        self.iface, self.down, self.up, self.ip, self.mem, self.dsk = "-", 0, 0, "-", "", ""
+        self.sample()
+        self.connect("draw", self.paint)
+        GLib.timeout_add_seconds(2, self.sample)
+
+    def sample(self):
+        with open("/proc/stat") as f:
+            v = list(map(int, f.readline().split()[1:9]))
+        now = (sum(v), v[3] + v[4])
+        cpu = 0.0
+        if self.cpu_prev and now[0] > self.cpu_prev[0]:
+            cpu = 1 - (now[1] - self.cpu_prev[1]) / (now[0] - self.cpu_prev[0])
+        self.cpu_prev = now
+        with open("/proc/meminfo") as f:
+            m = {line.split(":")[0]: int(line.split()[1]) for line in f}
+        used = m["MemTotal"] - m["MemAvailable"]
+        self.mem = "%.1f / %.1f GB" % (used / 1048576, m["MemTotal"] / 1048576)
+        d = shutil.disk_usage("/")
+        self.dsk = "%.1f / %.1f GB" % (d.used / 1e9, d.total / 1e9)
+        rx = tx = 0
+        self.iface = "-"
+        with open("/proc/net/dev") as f:
+            for line in f.readlines()[2:]:
+                name, data = line.split(":")
+                if name.strip() != "lo":
+                    rx += int(data.split()[0]); tx += int(data.split()[8])
+        with open("/proc/net/route") as f:
+            self.iface = next((r.split()[0] for r in f.readlines()[1:] if r.split()[1] == "00000000"), "-")
+        if self.net_prev:
+            self.down, self.up = (rx - self.net_prev[0]) / 2048, (tx - self.net_prev[1]) / 2048
+        self.net_prev = (rx, tx)
+        try:
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.connect(("10.255.255.255", 1))
+            self.ip = s.getsockname()[0]
+            s.close()
+        except OSError:
+            self.ip = "offline"
+        for key, value in (("cpu", cpu), ("ram", used / m["MemTotal"]), ("disk", d.used / d.total), ("net", self.down)):
+            self.hist[key] = self.hist[key][1:] + [value]
+        self.queue_draw()
+        return True
+
+    def paint(self, _w, c):
+        def text(x, y, s, size=11, color=(0.85, 0.94, 1)):
+            c.set_source_rgb(*color); c.set_font_size(size); c.move_to(x, y); c.show_text(s)
+        def graph(x, y, w, h, values, top):
+            c.set_source_rgba(0.1, 0.78, 1, 0.9); c.set_line_width(1.2)
+            for i, v in enumerate(values):
+                point = (x + i * w / (len(values) - 1), y - min(v / top, 1) * h)
+                c.move_to(*point) if i == 0 else c.line_to(*point)
+            c.stroke()
+        blue = (0.1, 0.78, 1)
+        w = self.get_allocated_width()
+        text(16, 26, "SYSTEM MONITOR", 13, blue)
+        for i, (key, name, extra) in enumerate((("cpu", "CPU", ""), ("ram", "RAM", self.mem), ("disk", "DISK", self.dsk))):
+            y = 74 + i * 80
+            value = self.hist[key][-1]
+            c.set_line_width(5); c.set_source_rgba(0.1, 0.5, 0.7, 0.3); c.new_path(); c.arc(46, y, 29, 0, 2 * math.pi); c.stroke()
+            c.set_source_rgb(*blue); c.arc(46, y, 29, -math.pi / 2, -math.pi / 2 + 2 * math.pi * max(value, 0.01)); c.stroke()
+            text(32, y + 5, "%d%%" % round(value * 100), 12)
+            text(90, y - 18, name, 12)
+            text(90, y - 2, extra, 10, (0.6, 0.78, 0.9))
+            graph(90, y + 26, w - 106, 22, self.hist[key], 1)
+        text(16, 308, "NETWORK", 13, blue)
+        text(16, 332, "%s   ↓ %.0f KB/s   ↑ %.0f KB/s" % (self.iface, self.down, self.up), 10)
+        graph(16, 376, w - 32, 34, self.hist["net"], max(max(self.hist["net"]), 1))
+        text(16, 404, "IP", 11, blue); text(w - 120, 404, self.ip, 11)
+
+def monitor(sw, sh):
+    win, box = shell_window(sw - 266, TOP + 14, 252, 420, Gdk.WindowTypeHint.UTILITY)
+    win.set_keep_below(True)
+    win.set_accept_focus(False)
+    box.pack_start(Monitor(), True, True, 0)
+    return win
+
+def dock(sw, sh, left):
+    apps = [("utilities-terminal", ["xfce4-terminal"], "Terminal"),
+            ("system-file-manager", ["thunar"], "Files"),
+            ("firefox-esr", ["firefox-esr"], "Firefox"),
+            ("/usr/share/zeroos/zeroday-logo.svg", ["zeroos-hub"], "All tools"),
+            ("vscodium", ["codium"], "Code"),
+            ("github", ["xdg-open", "https://github.com"], "GitHub"),
+            ("accessories-text-editor", ["mousepad"], "Notes"),
+            ("view-grid-symbolic", ["xfce4-appfinder"], "Applications")]
+    apps = [a for a in apps if shutil.which(a[1][0], path=PATHS)]
+    width, height = len(apps) * 58 + 24, 62
+    x = left + (sw - left - width) // 2
+    win, box = shell_window(x, sh - height - 10, width, height, Gdk.WindowTypeHint.DOCK,
+                            [0, 0, 0, height + 14, 0, 0, 0, 0, 0, 0, x, x + width])
+    line = Gtk.Box(spacing=6, halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
+    for icon_name, argv, tip in apps:
+        button = Gtk.Button()
+        button.add(icon(icon_name, 36))
+        button.set_tooltip_text(tip)
+        button.connect("clicked", lambda _b, a=argv: spawn(*a))
+        line.add(button)
+    box.pack_start(line, True, True, 0)
+    return win
+
+def main():
+    css = Gtk.CssProvider()
+    css.load_from_data(CSS)
+    screen = Gdk.Screen.get_default()
+    Gtk.StyleContext.add_provider_for_screen(screen, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
+    display = Gdk.Display.get_default()
+    geo = (display.get_primary_monitor() or display.get_monitor(0)).get_geometry()
+    side = sidebar(geo.width, geo.height)
+    windows = [side, monitor(geo.width, geo.height),
+               dock(geo.width, geo.height, side.get_size_request()[0])]
+    for win in windows:
+        win.show_all()
+    screen.connect("size-changed", lambda _s: os.execv(sys.executable, [sys.executable] + sys.argv))
+    Gtk.main()
+
+main()
