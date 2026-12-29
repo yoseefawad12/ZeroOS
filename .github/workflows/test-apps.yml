@@ -1,0 +1,38 @@
+name: ZeroOS apps test
+on:
+  workflow_dispatch:
+  push:
+    paths: [tests/click_test.py, .github/workflows/test-apps.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  apps:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with:
+          name: ZeroOS-ISO
+          run-id: 52455418450
+          github-token: ${{ github.token }}
+      - run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 imagemagick
+      - name: Boot and click through the menus
+        run: |
+          sudo chmod 666 /dev/kvm
+          iso=$(find . -name '*.iso' | head -1)
+          qemu-system-x86_64 -enable-kvm -m 4096 -smp 4 -cdrom "$iso" -boot d -vga std -usb -device usb-tablet -display none -qmp unix:qmp.sock,server,nowait -daemonize
+          python3 tests/click_test.py
+          mkdir /tmp/out
+          for n in flyout tool hub; do convert $n.ppm /tmp/out/$n.png; done
+      - name: Publish screenshots
+        run: |
+          rm -f *.iso *.ppm qmp.sock
+          git config user.name ci
+          git config user.email ci@users.noreply.github.com
+          git switch --orphan report-apps
+          cp /tmp/out/* .
+          git add flyout.png tool.png hub.png
+          git commit -m "app launch screenshots"
+          git push -f origin report-apps
