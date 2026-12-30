@@ -22,10 +22,14 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: Install Ollama and a small model
+        shell: bash
         run: |
-          curl -fsSL https://ollama.com/install.sh | sh
-          for i in $(seq 30); do curl -fs http://127.0.0.1:11434/api/tags && break; sleep 2; done
-          ollama pull qwen3.5:2b
+          {
+            curl -fsSL https://ollama.com/install.sh | sh
+            for i in $(seq 60); do curl -fs http://127.0.0.1:11434/api/tags >/dev/null && break; sleep 2; done
+            ollama --version
+            ollama pull qwen3.5:2b
+          } 2>&1 | tr '\r' '\n' | grep -vE 'pulling .*%' | tee ollama.log
       - name: Run the agent inside Debian 13
         shell: bash
         run: |
@@ -48,7 +52,7 @@ jobs:
       - name: Publish the transcript
         if: always()
         run: |
-          cp e2e.log /tmp/e2e.log 2>/dev/null || echo "no log" > /tmp/e2e.log
+          { echo "== setup"; tail -n 30 ollama.log; echo "== agent"; cat e2e.log; } > /tmp/e2e.log 2>/dev/null || true
           git config user.name ci
           git config user.email ci@users.noreply.github.com
           git switch --orphan report-ai
