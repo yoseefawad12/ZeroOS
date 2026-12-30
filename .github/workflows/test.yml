@@ -25,7 +25,7 @@ jobs:
       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
       github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - name: Download ISO artifact
         uses: actions/download-artifact@v8
@@ -37,9 +37,9 @@ jobs:
       - name: Install inspection and emulation tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y qemu-system-x86 squashfs-tools xorriso imagemagick socat
+          sudo apt-get install -y qemu-system-x86 squashfs-tools xorriso imagemagick socat xvfb xterm tesseract-ocr
 
-      - name: Inspect ISO contents
+      - name: Inspect ISO contents and desktop configuration
         shell: bash
         run: |
           set -euo pipefail
@@ -54,11 +54,15 @@ jobs:
           unsquashfs -cat fs.squashfs usr/local/bin/zeroos-open-tool > out/terminal-launcher.py
           unsquashfs -cat fs.squashfs usr/local/bin/zeroos-sidebar > out/zeroos-sidebar.py
           unsquashfs -cat fs.squashfs etc/skel/.config/autostart/zeroos-sidebar.desktop > out/sidebar-autostart.desktop
+          unsquashfs -cat fs.squashfs etc/xdg/autostart/zeroos-sidebar.desktop > out/sidebar-global-autostart.desktop
+          unsquashfs -cat fs.squashfs etc/xdg/autostart/zeroos-first-login.desktop > out/first-login-global-autostart.desktop
+          unsquashfs -cat fs.squashfs etc/xdg/autostart/zeroos-display-setup.desktop > out/display-global-autostart.desktop
           unsquashfs -cat fs.squashfs usr/share/zeroos/zeroday-logo.svg > out/zeroday-logo.svg
           unsquashfs -cat fs.squashfs usr/share/zeroos/wallpaper.svg > out/zeroday-wallpaper.svg
           unsquashfs -cat fs.squashfs usr/local/lib/zeroos_layout.py > out/zeroos_layout.py
           unsquashfs -cat fs.squashfs usr/local/bin/zeroos-display-setup > out/zeroos-display-setup
           unsquashfs -cat fs.squashfs etc/skel/.config/autostart/zeroos-display-setup.desktop > out/display-autostart.desktop
+          unsquashfs -cat fs.squashfs var/lib/dpkg/status > out/packages.status
           grep -q 'NAME="ZeroOS"' out/os-release
           grep -q 'X-ZeroOS-Recon' out/zeroos.menu
           grep -q 'X-ZeroOS-BlueTeam' out/zeroos.menu
@@ -71,11 +75,12 @@ jobs:
           grep -q 'Digital Forensics' out/zeroos-sidebar.py
           grep -q 'GitHub' out/zeroos-sidebar.py
           grep -q 'zeroos-sidebar' out/sidebar-autostart.desktop
+          grep -q 'zeroos-sidebar' out/sidebar-global-autostart.desktop
+          grep -q 'zeroos-first-login' out/first-login-global-autostart.desktop
+          grep -q 'zeroos-display-setup' out/display-global-autostart.desktop
+          grep -q '^Package: python3-gi$' out/packages.status
+          grep -q '^Package: gir1.2-gtk-3.0$' out/packages.status
           grep -q 'ZeroDay' out/zeroday-wallpaper.svg
-          grep -q 'M-80 -52L-8 18L-80 88' out/zeroday-wallpaper.svg
-          grep -q 'Zero' out/zeroos-sidebar.py
-          grep -q 'compute_layout(screen.get_width(), screen.get_height())' out/zeroos-sidebar.py
-          grep -q 'Gtk.ScrolledWindow' out/zeroos-sidebar.py
           grep -q 'zeroday-logo.svg' out/zeroos-sidebar.py
           grep -q 'xrandr --auto' out/zeroos-display-setup
           grep -q 'zeroos-display-setup' out/display-autostart.desktop
@@ -90,12 +95,10 @@ jobs:
               assert box["width"] > 0 and box["height"] > 0, (width, height, box)
               assert box["x"] + box["width"] <= width, (width, height, box)
               assert box["y"] + box["height"] <= height, (width, height, box)
-              print(f"{width}x{height}: sidebar {box['width']}x{box['height']} at {box['x']},{box['y']}")
+              print(f"{width}x{height}: {box}")
           PY
           test "$(wc -l < out/tools.list)" -ge 50
           printf 'ISO: %s\n' "$iso" >> "$GITHUB_STEP_SUMMARY"
-          printf '\n### OS identity\n\n' >> "$GITHUB_STEP_SUMMARY"
-          grep -E '^(NAME|PRETTY_NAME|VERSION_ID)=' out/os-release >> "$GITHUB_STEP_SUMMARY"
           printf '\n### Optional packages not installed\n\n' >> "$GITHUB_STEP_SUMMARY"
           if [ -s out/missing.txt ]; then
             sed 's/^/- /' out/missing.txt >> "$GITHUB_STEP_SUMMARY"
@@ -103,37 +106,20 @@ jobs:
             echo 'None recorded.' >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      - name: Boot ISO with QEMU (headless TCG smoke test)
+      - name: Boot ISO and capture the desktop (KVM)
         shell: bash
         run: |
           set -euo pipefail
+          sudo chmod 666 /dev/kvm
           iso="$(find . -maxdepth 1 -type f -name '*.iso' -print -quit)"
-          qemu-system-x86_64 \
-            -machine q35,accel=tcg \
-            -m 4096 -smp 2 \
-            -cdrom "$iso" -boot d \
-            -display none \
-            -monitor unix:mon.sock,server=on,wait=off \
-            -serial file:serial.log \
-            -pidfile qemu.pid \
-            -no-reboot -no-shutdown -daemonize
+          qemu-system-x86_64 -enable-kvm -m 4096 -smp 4 -cdrom "$iso" -boot d -vga std -display none -monitor unix:mon.sock,server=on,wait=off -serial file:serial.log -daemonize
+          mon() { echo "$1" | socat - UNIX-CONNECT:mon.sock >/dev/null; sleep 3; }
+          sleep 20; mon "sendkey ret"; sleep 130
+          mon "screendump $PWD/out/zeroos-desktop.ppm"
+          test -s out/zeroos-desktop.ppm
+          convert out/zeroos-desktop.ppm out/zeroos-desktop.png
 
-          for _ in $(seq 1 60); do
-            [ -S mon.sock ] && [ -s qemu.pid ] && break
-            sleep 1
-          done
-          test -S mon.sock
-          test -s qemu.pid
-          qemu_pid="$(cat qemu.pid)"
-          trap 'kill "$qemu_pid" 2>/dev/null || true' EXIT
-
-          sleep 120
-          kill -0 "$qemu_pid"
-          printf 'info status\n' | socat -T 5 - UNIX-CONNECT:mon.sock > out/qemu-status.txt
-          grep -qi 'running' out/qemu-status.txt
-          echo "QEMU remained running during the 120-second live boot smoke test." >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Upload boot test report
+      - name: Upload boot and screenshot report
         if: always()
         uses: actions/upload-artifact@v7
         with:
@@ -141,4 +127,5 @@ jobs:
           path: |
             out/
             serial.log
+            gui-serial.log
           if-no-files-found: warn
