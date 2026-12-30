@@ -22,6 +22,11 @@ class Agent:
         self.on_event = on_event or (lambda kind, text: None)
         self.stop_file = Path(settings.data_dir) / "STOP"
 
+    def _token(self, text):
+        if self.stop_file.exists():  # lets Stop interrupt a slow model reply
+            raise KeyboardInterrupt
+        self.on_event("token", text)
+
     def _call(self, name, args, seen):
         tool = self.tools.get(name)
         if tool is None or not tool.available():
@@ -52,7 +57,7 @@ class Agent:
                 if self.stop_file.exists():
                     status = "stopped"
                     break
-                reply = self.provider.chat(messages, schemas)
+                reply = self.provider.chat(messages, schemas, on_token=self._token)
                 stats = reply.get("stats") or stats
                 if not reply["tool_calls"]:
                     answer = reply["content"].strip()

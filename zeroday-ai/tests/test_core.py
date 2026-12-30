@@ -135,6 +135,7 @@ class CoreTest(unittest.TestCase):
 
     def test_model_fits_memory(self):
         self.assertEqual(default_model(4), "qwen3.5:0.8b")
+        self.assertEqual(default_model(7.6, live=True), "qwen3.5:0.8b")
         self.assertEqual(default_model(7.6), "qwen3.5:2b")
         self.assertEqual(default_model(16), "qwen3.5:4b")
 

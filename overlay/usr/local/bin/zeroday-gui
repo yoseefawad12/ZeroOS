@@ -1,0 +1,2 @@
+#!/bin/sh
+cd "$HOME" && exec /usr/bin/python3 -c "from zeroday.gui import main; main()"

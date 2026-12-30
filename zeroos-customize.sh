@@ -399,6 +399,24 @@ HOOK2
 
 # Persistent desktop navigation: this is started by XFCE as a dock, not opened
 # as a separate launcher window. Each section opens a cascading tool menu.
+# ZERO//DAY AI agent (Python package) and its model server (CPU build of Ollama, pinned and verified)
+install -d "$R/usr/lib/python3/dist-packages"
+cp -a ../zeroday-ai/zeroday "$R/usr/lib/python3/dist-packages/zeroday"
+find "$R/usr/lib/python3/dist-packages/zeroday" -name __pycache__ -prune -exec rm -rf {} +
+cat > config/hooks/normal/0930-zeroday-ai.hook.chroot <<'AIHOOK'
+#!/bin/bash
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
+apt-get install -y zstd ca-certificates curl </dev/null
+curl -fsSL --retry 3 -o /tmp/ollama.tar.zst https://github.com/ollama/ollama/releases/download/v0.40.26/ollama-linux-amd64.tar.zst
+echo "af4d3fd9162092b20626fcf1c28903d45fffe4b32a58a10343121467122a802d  /tmp/ollama.tar.zst" | sha256sum -c -
+tar --zstd -xf /tmp/ollama.tar.zst -C /usr --wildcards --exclude='lib/ollama/cuda*'
+rm -f /tmp/ollama.tar.zst
+ollama --version
+python3 -c 'import zeroday.gui'
+AIHOOK
+chmod 755 config/hooks/normal/0930-zeroday-ai.hook.chroot
+
 # ZeroDay shell (sidebar, monitor, dock), top bar, GTK theme and wallpaper
 cp -a ../overlay/. "$R/"
 cp ../assets/wallpaper.png "$R/usr/share/zeroos/wallpaper.png"

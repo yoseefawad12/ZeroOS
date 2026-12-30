@@ -10,6 +10,7 @@ from .audit import Audit
 from .checks import run_checks
 from .memory import Memory
 from .providers import ProviderError, make_provider
+from .server import ensure_server
 from .tools import registry
 
 
@@ -44,6 +45,7 @@ def main(argv=None):
         print(f"model: {settings.model} ({settings.provider} at {settings.base_url})")
         print("scope:", ", ".join(settings.scope))
         print("tools missing:", ", ".join(n for n, t in tools.items() if not t.available()) or "none")
+        ensure_server(settings)
         try:
             installed = make_provider(settings).models()
         except ProviderError as error:
@@ -59,7 +61,8 @@ def main(argv=None):
         print(json.dumps(run_checks(), indent=2, ensure_ascii=False))
     elif args.command in ("ask", "chat"):
         agent = Agent(settings, make_provider(settings), tools, memory, audit, ask_approval,
-                      lambda kind, text: print(f"  · {kind}: {text}", flush=True))
+                      lambda kind, text: kind != "token" and print(f"  · {kind}: {text}", flush=True))
+        ensure_server(settings)
         while True:
             task = " ".join(args.task) if args.command == "ask" else input("zeroday> ").strip()
             if task in ("exit", "quit"):

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=ZERO//DAY AI
+Comment=Local cybersecurity agent
+Exec=zeroday-gui
+Icon=/usr/share/zeroos/zeroday-logo.svg
+Terminal=false
+Categories=System;Security;

@@ -12,8 +12,9 @@ def total_ram_gb():
         return 8.0  # Windows has no sysconf; assume the reference laptop
 
 
-def default_model(ram_gb):
-    if ram_gb < 6:
+def default_model(ram_gb, live=False):
+    """A live session keeps downloaded models in RAM, so it gets the smallest one."""
+    if ram_gb < 6 or (live and ram_gb < 12):
         return "qwen3.5:0.8b"
     return "qwen3.5:2b" if ram_gb < 12 else "qwen3.5:4b"
 
@@ -22,7 +23,7 @@ def default_model(ram_gb):
 class Settings:
     provider: str = "ollama"            # "ollama" or "openai" (any compatible endpoint)
     base_url: str = "http://127.0.0.1:11434"
-    model: str = field(default_factory=lambda: default_model(total_ram_gb()))
+    model: str = field(default_factory=lambda: default_model(total_ram_gb(), os.path.exists("/run/live")))
     context: int = 8192
     max_steps: int = 8                  # model turns per task
     max_tool_calls: int = 12

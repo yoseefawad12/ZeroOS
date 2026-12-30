@@ -4,7 +4,7 @@ name: Build ZeroOS ISO
 on:
   workflow_dispatch:
   push:
-    paths: [build-zeroos.sh, zeroos-customize.sh, 'overlay/**', 'assets/**', .github/workflows/iso.yml]
+    paths: [build-zeroos.sh, zeroos-customize.sh, 'overlay/**', 'assets/**', 'zeroday-ai/**', .github/workflows/iso.yml]
 permissions:
   contents: write
 concurrency:
