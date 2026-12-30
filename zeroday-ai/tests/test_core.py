@@ -82,6 +82,10 @@ class CoreTest(unittest.TestCase):
         agent, _ = self.agent(call("security_check"), {"content": "CRITICAL!"})
         self.assertIn("info: ports", evidence(agent.run("check")))
 
+    def test_loopback_scan_is_qualified(self):
+        rows = {"calls": [{"tool": "port_scan", "args": {"target": "127.0.0.1"}, "status": "ok"}]}
+        self.assertIn("does not show whether", evidence(rows))
+
     def test_out_of_scope_scan_is_denied(self):
         self.tools["port_scan"].binary = ""
         self.tools["port_scan"].argv = lambda a: self.fail("must never build the command")

@@ -94,4 +94,7 @@ def evidence(result):
     for c in result["calls"]:
         rows.append(f"  [{c['status']}] {c['tool']} {json.dumps(c['args'], ensure_ascii=False)}")
         rows += ["      " + finding for finding in c.get("findings", [])]
+        target = c["args"].get("target", "")
+        if c["tool"] == "port_scan" and c["status"] == "ok" and (target.startswith("127.") or target == "::1"):
+            rows.append("      note: a loopback scan does not show whether a port is reachable from other machines")
     return "Evidence (recorded by the program, not by the model):\n" + "\n".join(rows)

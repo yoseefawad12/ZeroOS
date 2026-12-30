@@ -26,6 +26,7 @@ Last updated: 2026-12-30. Branch: `zeroday-ai` (based on `desktop/mockup`, the b
 
 ## Known problems
 - The 2b model writes weak Arabic and once inflated an `info` finding to "critical" (the evidence block now shows real severities).
+- The 2b model wrongly concluded from a loopback scan that ports were unreachable from outside (port 22 listens on all interfaces). The evidence block now adds a note; answers still need checking.
 - `scope` only accepts IP addresses/CIDR, not host names.
 - `stop` takes effect between steps, not during a model reply (Ctrl-C does).
 - Audit log detects edits but a user with write access can rewrite the whole chain.
