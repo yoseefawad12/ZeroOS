@@ -1,0 +1,40 @@
+name: ZeroOS agent test
+on:
+  workflow_dispatch:
+  push:
+    paths: [tests/agent_test.py, .github/workflows/test-agent.yml]
+permissions:
+  contents: write
+  actions: read
+env:
+  BUILD_RUN: "52734599328"
+jobs:
+  agent:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with:
+          name: ZeroOS-ISO
+          run-id: ${{ env.BUILD_RUN }}
+          github-token: ${{ github.token }}
+      - run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 imagemagick
+      - name: Boot with 8 GB and use the agent
+        run: |
+          sudo chmod 666 /dev/kvm
+          iso=$(find . -name '*.iso' | head -1)
+          qemu-system-x86_64 -enable-kvm -m 8192 -smp 4 -cpu host -cdrom "$iso" -boot d -vga std -usb -device usb-tablet -display none -qmp unix:qmp.sock,server,nowait -daemonize
+          python3 tests/agent_test.py
+          mkdir /tmp/out
+          for n in check model answer; do convert $n.ppm /tmp/out/$n.png; done
+      - name: Publish screenshots
+        run: |
+          rm -f *.iso *.ppm qmp.sock
+          git config user.name ci
+          git config user.email ci@users.noreply.github.com
+          git switch --orphan report-agent
+          cp /tmp/out/* .
+          git add check.png model.png answer.png
+          git commit -m "agent inside the ISO"
+          git push -f origin report-agent
