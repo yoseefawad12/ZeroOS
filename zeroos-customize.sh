@@ -414,6 +414,8 @@ tar --zstd -xf /tmp/ollama.tar.zst -C /usr --wildcards --exclude='lib/ollama/cud
 rm -f /tmp/ollama.tar.zst
 ollama --version
 python3 -c 'import zeroday.gui'
+# the signature updater failed at boot; run `sudo freshclam` on demand instead
+systemctl disable clamav-freshclam.service 2>/dev/null || true
 AIHOOK
 chmod 755 config/hooks/normal/0930-zeroday-ai.hook.chroot
 

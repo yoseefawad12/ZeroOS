@@ -71,6 +71,8 @@ class Window(Gtk.Window):
 
         self.view = Gtk.TextView(editable=False, cursor_visible=False, wrap_mode=Gtk.WrapMode.WORD_CHAR)
         self.view.set_left_margin(10)
+        buffer = self.view.get_buffer()
+        self.end = buffer.create_mark("end", buffer.get_end_iter(), False)  # stays at the end of the text
         scroll = Gtk.ScrolledWindow()
         scroll.add(self.view)
         root.pack_start(scroll, True, True, 0)
@@ -94,7 +96,7 @@ class Window(Gtk.Window):
         def append():
             buffer = self.view.get_buffer()
             buffer.insert(buffer.get_end_iter(), text)
-            self.view.scroll_to_iter(buffer.get_end_iter(), 0, False, 0, 0)
+            self.view.scroll_mark_onscreen(self.end)
             return False
         GLib.idle_add(append)
 
