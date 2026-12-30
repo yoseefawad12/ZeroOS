@@ -77,6 +77,11 @@ class CoreTest(unittest.TestCase):
         self.assertIn("<tool_output status=ok>", model.seen[1][-1]["content"])
         self.assertIn("system_info", evidence(result))
 
+    def test_evidence_shows_real_severity(self):
+        self.tools["security_check"].run = lambda a: json.dumps({"findings": [{"severity": "info", "title": "ports"}]})
+        agent, _ = self.agent(call("security_check"), {"content": "CRITICAL!"})
+        self.assertIn("info: ports", evidence(agent.run("check")))
+
     def test_out_of_scope_scan_is_denied(self):
         self.tools["port_scan"].binary = ""
         self.tools["port_scan"].argv = lambda a: self.fail("must never build the command")
