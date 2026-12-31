@@ -1,0 +1,33 @@
+name: ZeroOS install test (4 GB)
+on:
+  workflow_dispatch:
+  push:
+    paths: [tests/remote_vm.py, .github/workflows/test-install.yml]
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: install-test
+  cancel-in-progress: true
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with:
+          name: ZeroOS-ISO
+          run-id: 52907439433
+          github-token: ${{ github.token }}
+      - run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 qemu-utils imagemagick
+      - name: Drive the VM
+        run: |
+          sudo chmod 666 /dev/kvm
+          qemu-img create -f qcow2 disk.qcow2 30G
+          git config user.name ci
+          git config user.email ci@users.noreply.github.com
+          git worktree add -q --detach /tmp/rep
+          (cd /tmp/rep && git switch -q --orphan report-install && git commit -q --allow-empty -m "vm screen")
+          iso=$(find "$PWD" -maxdepth 1 -name '*.iso' | head -1)
+          ISO="$iso" RAM=4096 python3 tests/remote_vm.py
