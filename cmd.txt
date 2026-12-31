@@ -1,4 +1,4 @@
-2
+3
 click 1132 680
 sleep 6
-shot location
+shot keyboard
