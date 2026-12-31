@@ -1,4 +1,4 @@
-1
-click 100 717
-sleep 10
-shot welcome
+2
+click 1132 680
+sleep 6
+shot location
