@@ -1,0 +1,5 @@
+wapiti
+mitmproxy
+kismet
+snort
+radare2
