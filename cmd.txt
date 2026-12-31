@@ -1,4 +1,4 @@
-3
+4
 click 1132 680
 sleep 6
-shot keyboard
+shot partitions
