@@ -5,6 +5,7 @@ import os
 import platform
 import re
 import shutil
+import socket
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -74,6 +75,36 @@ def system_info(_args):
     return json.dumps(info)
 
 
+KNOWN_PORTS = {25: "smtp", 631: "printing (cups)", 5353: "mdns", 9050: "tor socks proxy", 11434: "ollama model server"}
+
+
+def describe_sockets(text):
+    """Turn `ss -tuln` output into lines with a service name and who can reach it, so the model never guesses."""
+    rows = []
+    for line in text.splitlines():
+        parts = line.split()
+        if len(parts) < 5 or parts[0] not in ("tcp", "udp"):
+            continue
+        address, _, port = parts[4].rpartition(":")
+        if not port.isdigit():
+            continue
+        name = KNOWN_PORTS.get(int(port))
+        if not name:
+            try:
+                name = socket.getservbyport(int(port), parts[0])
+            except OSError:
+                name = "unknown service"
+        local = address.split("%")[0].strip("[]").startswith("127.") or address.startswith("[::1]")
+        rows.append(f"{parts[0]} {port} {name} - {'this machine only' if local else 'open to the network unless a firewall blocks it'}")
+    return "\n".join(sorted(set(rows))) or "no listening sockets"
+
+
+def listening_ports(_args):
+    done = subprocess.run(["ss", "-tuln"], capture_output=True, text=True, errors="replace", timeout=30,
+                          env={**os.environ, "LC_ALL": "C"})
+    return describe_sockets(done.stdout)
+
+
 def _safe_file(text):
     path = Path(text).expanduser().resolve()
     lowered = str(path).lower()
@@ -104,8 +135,8 @@ def registry(memory=None):
              lambda _a: json.dumps(run_checks(), ensure_ascii=False)),
         Tool("list_processes", "Processes using the most CPU.", "read", None,
              argv=lambda _a: ["ps", "-eo", "pid,user,pcpu,pmem,comm", "--sort=-pcpu"], binary="ps"),
-        Tool("listening_ports", "Open TCP and UDP sockets on this machine.", "read", None,
-             argv=lambda _a: ["ss", "-tuln"], binary="ss"),
+        Tool("listening_ports", "Open ports on this machine with service name and exposure.", "read",
+             listening_ports, binary="ss"),
         Tool("failed_services", "systemd units that failed.", "read", None,
              argv=lambda _a: ["systemctl", "--failed", "--no-pager"], binary="systemctl"),
         Tool("recent_errors", "Last 40 error messages from the system journal.", "read", None,

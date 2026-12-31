@@ -10,7 +10,7 @@ from zeroday.checks import exposed_ports
 from zeroday.config import Settings, default_model
 from zeroday.memory import Memory
 from zeroday.policy import decide, in_scope
-from zeroday.tools import Tool, ToolError, registry
+from zeroday.tools import Tool, ToolError, describe_sockets, registry
 
 
 class Scripted:
@@ -86,6 +86,11 @@ class CoreTest(unittest.TestCase):
         rows = {"calls": [{"tool": "port_scan", "args": {"target": "127.0.0.1"}, "status": "ok"}]}
         self.assertIn("does not show whether", evidence(rows))
 
+    def test_ports_are_named_by_the_program(self):
+        text = describe_sockets("tcp LISTEN 0 5 127.0.0.1:11434 0.0.0.0:*\ntcp LISTEN 0 5 0.0.0.0:25 0.0.0.0:*\n")
+        self.assertIn("11434 ollama model server - this machine only", text)
+        self.assertIn("25 smtp - open to the network", text)
+
     def test_out_of_scope_scan_is_denied(self):
         self.tools["port_scan"].binary = ""
         self.tools["port_scan"].argv = lambda a: self.fail("must never build the command")
@@ -135,7 +140,8 @@ class CoreTest(unittest.TestCase):
 
     def test_model_fits_memory(self):
         self.assertEqual(default_model(4), "qwen3.5:0.8b")
-        self.assertEqual(default_model(7.6, live=True), "qwen3.5:0.8b")
+        self.assertEqual(default_model(6.5, live=True), "qwen3.5:0.8b")
+        self.assertEqual(default_model(7.8, live=True), "qwen3.5:2b")
         self.assertEqual(default_model(7.6), "qwen3.5:2b")
         self.assertEqual(default_model(16), "qwen3.5:4b")
 

@@ -147,6 +147,9 @@ def sidebar(sw, sh):
     agent = row("ZERO//DAY AI", "/usr/share/zeroos/zeroday-logo.svg")
     agent.connect("clicked", lambda _b: spawn("zeroday-gui"))
     nav.add(agent)
+    manager = row("Tool Manager", "system-software-install")
+    manager.connect("clicked", lambda _b: spawn("zeroos-tools"))
+    nav.add(manager)
     panels = []
     def toggle(_b, index):
         for i, (header, revealer) in enumerate(panels):

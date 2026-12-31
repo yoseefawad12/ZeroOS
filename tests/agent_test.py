@@ -38,7 +38,11 @@ click(1004, 758); time.sleep(4); shot("restored")   # its taskbar button
 key("alt", "f4"); time.sleep(4)
 click(90, 146); time.sleep(15)          # sidebar: ZERO//DAY AI
 key("ctrl", "k"); time.sleep(20); shot("check")
-key("ctrl", "d"); time.sleep(200); shot("model")
+key("ctrl", "d"); time.sleep(260); shot("model")
 for letter in "which tcp ports are listening on this machine":
     key("spc" if letter == " " else letter)
-key("ret"); time.sleep(180); shot("answer")
+key("ret"); time.sleep(260); shot("answer")
+key("alt", "f4"); time.sleep(4)
+click(90, 177); time.sleep(12)          # sidebar: Tool Manager, first pack is selected
+key("ctrl", "i"); time.sleep(4); shot("confirm")
+key("ret"); time.sleep(150); shot("tools")

@@ -13,8 +13,8 @@ def total_ram_gb():
 
 
 def default_model(ram_gb, live=False):
-    """A live session keeps downloaded models in RAM, so it gets the smallest one."""
-    if ram_gb < 6 or (live and ram_gb < 12):
+    """A live session keeps downloaded models in RAM, so it needs more headroom for the bigger one."""
+    if ram_gb < 6 or (live and ram_gb < 7):
         return "qwen3.5:0.8b"
     return "qwen3.5:2b" if ram_gb < 12 else "qwen3.5:4b"
 

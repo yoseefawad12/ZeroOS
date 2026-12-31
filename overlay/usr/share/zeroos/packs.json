@@ -1,0 +1,10 @@
+{
+  "Network Pack": ["iperf3", "mtr-tiny", "netdiscover", "tcpflow", "ngrep"],
+  "OSINT Pack": ["dnsrecon", "dnsenum", "whois", "geoip-bin"],
+  "Forensics Pack": ["foremost", "scalpel", "ssdeep", "hashdeep", "sleuthkit"],
+  "Privacy Pack": ["tor", "mat2", "keepassxc", "wireguard-tools"],
+  "Defensive Pack": ["lynis", "aide", "auditd", "apparmor-utils", "unhide"],
+  "Offensive Pack": ["hydra", "john", "sqlmap", "sslscan", "dirb"],
+  "Research Pack": ["binwalk", "gdb", "strace", "ltrace", "yara"],
+  "Developer Pack": ["git", "build-essential", "python3-venv", "meld"]
+}

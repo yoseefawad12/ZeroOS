@@ -205,6 +205,8 @@ get_bin() { # url binary   (pinned releases, no API rate limit)
 get_bin https://github.com/projectdiscovery/subfinder/releases/download/v2.17.0/subfinder_2.17.0_linux_amd64.zip subfinder
 get_bin https://github.com/owasp-amass/amass/releases/download/v5.1.3/amass_linux_amd64.tar.gz amass
 PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin pipx install git+https://github.com/laramies/theHarvester.git@4.11.1 && sed -i '/^theharvester$/d' $miss
+# dialog that asks for the password when Tool Manager needs root
+apt-get install -y xfce-polkit </dev/null || apt-get install -y mate-polkit </dev/null || echo polkit-agent >> $miss
 echo "alias neofetch=fastfetch" >> /etc/bash.bashrc
 exit 0
 EXTRA

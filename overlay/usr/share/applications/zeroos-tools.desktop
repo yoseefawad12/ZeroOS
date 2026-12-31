@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=ZeroOS Tool Manager
+Exec=zeroos-tools
+Icon=/usr/share/zeroos/zeroday-logo.svg
+Categories=System;PackageManager;

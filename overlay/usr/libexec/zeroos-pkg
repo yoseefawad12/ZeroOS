@@ -1,0 +1,14 @@
+#!/usr/bin/python3
+"""Root helper for Tool Manager. Accepts only install/remove of packages listed in packs.json."""
+import json, os, subprocess, sys
+
+with open("/usr/share/zeroos/packs.json") as f:
+    ALLOWED = {p for packages in json.load(f).values() for p in packages}
+action, packages = (sys.argv[1] if len(sys.argv) > 1 else ""), sys.argv[2:]
+if action not in ("install", "remove") or not packages or not set(packages) <= ALLOWED:
+    sys.exit("refused: only install/remove of packages listed in packs.json")
+env = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "DEBIAN_FRONTEND": "noninteractive", "LC_ALL": "C"}
+if action == "install" and subprocess.run(["apt-get", "update"], env=env).returncode:
+    sys.exit("apt-get update failed (no internet?)")
+sys.stdout.flush()
+os.execve("/usr/bin/apt-get", ["apt-get", action, "-y", "--", *packages], env)
