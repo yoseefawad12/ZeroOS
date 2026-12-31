@@ -32,6 +32,10 @@ def shot(name):
 
 qmp("qmp_capabilities")
 time.sleep(20); key("ret"); time.sleep(130)
+click(553, 758); time.sleep(12)          # dock: open a terminal
+key("alt", "f9"); time.sleep(4); shot("minimized")
+click(1004, 758); time.sleep(4); shot("restored")   # its taskbar button
+key("alt", "f4"); time.sleep(4)
 click(90, 146); time.sleep(15)          # sidebar: ZERO//DAY AI
 key("ctrl", "k"); time.sleep(20); shot("check")
 key("ctrl", "d"); time.sleep(200); shot("model")

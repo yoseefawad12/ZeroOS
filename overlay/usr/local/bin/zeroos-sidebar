@@ -3,7 +3,8 @@
 import os, shutil, socket, subprocess, sys, time, math, gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("GdkX11", "3.0")
-from gi.repository import Gtk, Gdk, GdkPixbuf, GdkX11, GLib
+gi.require_version("Wnck", "3.0")
+from gi.repository import Gtk, Gdk, GdkPixbuf, GdkX11, GLib, Wnck
 
 PATHS = "/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin"
 TOP = 34
@@ -43,6 +44,9 @@ CSS = b"""
 .zd .sub label { color: #9fc6e0; font-size: 9pt; }
 .zd .brand { font-size: 15pt; font-weight: bold; letter-spacing: 2px; color: #eafaff; }
 .zd image { color: #19c8ff; }
+.zd button.task { border-bottom: 2px solid #19c8ff; }
+.zd button.task.active { background: rgba(20,150,215,0.40); border-color: #19c8ff; }
+.zd button.task.minimized { border-bottom-color: #4a6275; opacity: 0.55; }
 """
 
 def icon(name, size, fallback="application-x-executable"):
@@ -270,10 +274,12 @@ def dock(sw, sh, left):
             ("accessories-text-editor", ["mousepad"], "Notes"),
             ("view-grid-symbolic", ["xfce4-appfinder"], "Applications")]
     apps = [a for a in apps if shutil.which(a[1][0], path=PATHS)]
-    width, height = len(apps) * 58 + 24, 62
-    x = left + (sw - left - width) // 2
-    win, box = shell_window(x, sh - height - 10, width, height, Gdk.WindowTypeHint.DOCK,
-                            [0, 0, 0, height + 14, 0, 0, 0, 0, 0, 0, x, x + width])
+    height = 62
+    base = len(apps) * 58 + 24
+    x = left + (sw - left - base) // 2
+    win, box = shell_window(x, sh - height - 10, base, height, Gdk.WindowTypeHint.DOCK,
+                            [0, 0, 0, height + 14, 0, 0, 0, 0, 0, 0, left, sw])
+    win.set_accept_focus(False)  # clicking the dock must not steal focus from the active window
     line = Gtk.Box(spacing=6, halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
     for icon_name, argv, tip in apps:
         button = Gtk.Button()
@@ -281,8 +287,75 @@ def dock(sw, sh, left):
         button.set_tooltip_text(tip)
         button.connect("clicked", lambda _b, a=argv: spawn(*a))
         line.add(button)
+    tasks = Gtk.Box(spacing=6)
+    line.add(tasks)
     box.pack_start(line, True, True, 0)
+    taskbar(win, tasks, base, left, sw, sh - height - 10, height)
     return win
+
+def taskbar(dock_window, tasks, base, left, sw, y, height):
+    """Windows-style buttons: click to restore or focus, click the active one to minimise."""
+    screen = Wnck.Screen.get_default()
+    screen.force_update()
+    pending = []
+
+    def toggle(_button, window):
+        now = Gtk.get_current_event_time()
+        if window.is_active() and not window.is_minimized():
+            window.minimize()
+        else:
+            if window.get_workspace():
+                window.get_workspace().activate(now)
+            window.unminimize(now)
+            window.activate(now)
+
+    def rebuild():
+        pending.clear()
+        for child in tasks.get_children():
+            child.destroy()
+        windows = [w for w in screen.get_windows() if not w.is_skip_tasklist()]
+        size = 36 if len(windows) <= 8 else 22  # shrink when the dock gets crowded
+        if windows:
+            tasks.add(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
+        active = screen.get_active_window()
+        for window in windows:
+            button = Gtk.Button()
+            pixbuf = window.get_icon()
+            button.add(Gtk.Image.new_from_pixbuf(pixbuf.scale_simple(size, size, GdkPixbuf.InterpType.BILINEAR)))
+            button.set_tooltip_text(window.get_name())
+            style = button.get_style_context()
+            style.add_class("task")
+            if window.is_minimized():
+                style.add_class("minimized")
+            elif window == active:
+                style.add_class("active")
+            button.connect("clicked", toggle, window)
+            tasks.add(button)
+        tasks.show_all()
+        width = base + (len(windows) * (size + 22) + 14 if windows else 0)
+        dock_window.set_size_request(width, height)
+        dock_window.resize(width, height)
+        dock_window.move(max(left, left + (sw - left - width) // 2), y)
+        return False
+
+    def refresh(*_args):
+        if not pending:  # many signals arrive together; rebuild once
+            pending.append(GLib.idle_add(rebuild))
+
+    def watch(window):
+        for signal in ("state-changed", "icon-changed", "name-changed"):
+            window.connect(signal, refresh)
+
+    def opened(_screen, window):
+        watch(window)
+        refresh()
+
+    screen.connect("window-opened", opened)
+    screen.connect("window-closed", refresh)
+    screen.connect("active-window-changed", refresh)
+    for window in screen.get_windows():
+        watch(window)
+    refresh()
 
 def main():
     css = Gtk.CssProvider()

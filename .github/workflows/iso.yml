@@ -87,7 +87,7 @@ jobs:
           qemu-system-x86_64 -enable-kvm -m 8192 -smp 4 -cpu host -cdrom "$iso" -boot d -vga std -usb -device usb-tablet -display none -qmp unix:qmp.sock,server,nowait -daemonize
           python3 tests/agent_test.py
           mkdir /tmp/out
-          for n in check model answer; do convert $n.ppm /tmp/out/$n.png; done
+          for n in minimized restored check model answer; do convert $n.ppm /tmp/out/$n.png; done
       - name: Publish screenshots
         run: |
           rm -f *.iso *.ppm qmp.sock
@@ -95,6 +95,6 @@ jobs:
           git config user.email ci@users.noreply.github.com
           git switch --orphan report-agent
           cp /tmp/out/* .
-          git add check.png model.png answer.png
+          git add minimized.png restored.png check.png model.png answer.png
           git commit -m "agent inside the ISO"
           git push -f origin report-agent
