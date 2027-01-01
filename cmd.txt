@@ -1,19 +1,30 @@
-1
-click 100 717
-sleep 10
-shot s_welcome
+2
+click 551 169
+sleep 1
+key ctrl a
+type zeroos user
+sleep 1
+click 551 229
+sleep 1
+key ctrl a
+type zeroos
+sleep 1
+click 551 289
+sleep 1
+key ctrl a
+type zeroos
+sleep 1
+click 551 349
+sleep 1
+key ctrl a
+type zeroos123
+sleep 1
+click 757 349
+sleep 1
+key ctrl a
+type zeroos123
+sleep 1
+shot s_users_filled
 click 1132 680
 sleep 4
-shot s_location
-click 1132 680
-sleep 4
-shot s_keyboard
-click 1132 680
-sleep 4
-shot s_partitions
-click 459 190
-sleep 2
-shot s_erase_radio
-click 1132 680
-sleep 4
-shot s_after_erase
+shot s_summary
