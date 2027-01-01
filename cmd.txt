@@ -1,7 +1,1 @@
-5
-click 459 190
-sleep 2
-shot erase_selected
-click 1132 680
-sleep 6
-shot after_erase
+0
