@@ -1,1 +1,79 @@
-0
+1
+click 100 717
+sleep 10
+shot b_welcome
+click 1132 680
+sleep 4
+shot b_location
+click 1132 680
+sleep 4
+shot b_keyboard
+click 1132 680
+sleep 4
+shot b_partitions
+click 459 190
+sleep 2
+click 1132 680
+sleep 4
+shot b_users
+click 551 169
+sleep 1
+key ctrl a
+type zeroos user
+sleep 1
+click 551 229
+sleep 1
+key ctrl a
+type zeroos
+sleep 1
+click 551 289
+sleep 1
+key ctrl a
+type zeroos
+sleep 1
+click 551 349
+sleep 1
+key ctrl a
+type zeroos123
+sleep 1
+click 757 349
+sleep 1
+key ctrl a
+type zeroos123
+sleep 1
+shot b_users_filled
+click 1132 680
+sleep 4
+shot b_summary
+click 1132 700
+sleep 20
+shot b_install1
+sleep 100
+shot b_install2
+sleep 100
+shot b_install3
+sleep 100
+shot b_install4
+sleep 100
+shot b_install5
+sleep 100
+shot b_install6
+sleep 100
+shot b_install7
+sleep 100
+shot b_install8
+sleep 100
+shot b_install9
+sleep 100
+shot b_finish
+click 820 471
+sleep 1
+click 1230 699
+sleep 4
+shot b_after_done
+disk
+sleep 50
+shot b_boot1
+key ret
+sleep 20
+shot b_boot2
