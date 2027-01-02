@@ -2,6 +2,27 @@
 
 **ZeroOS** is an experimental Debian-based cybersecurity workstation for authorized security testing, defensive operations, digital forensics, and security research.
 
+## Guardian preview
+
+The [Guardian test branch](https://github.com/yoseefawad12/ZeroOS/tree/test/zeroos-guardian)
+builds an **experimental defensive image**. The image uses the ZeroOS desktop and installer.
+Its catalog includes Blue Team, Forensics, System and Development. Tool Manager offers the
+Defensive Pack, and the assistant registers only read-only tools. The broader catalog below
+describes the standard edition. The Guardian image does not run the optional extras installer.
+
+1. Open a successful [Guardian build](https://github.com/yoseefawad12/ZeroOS/actions/workflows/guardian.yml)
+   and download the **ZeroOS-ISO** artifact. Extract it and verify the included checksum with
+   `sha256sum -c SHA256SUMS` or compare `Get-FileHash .\ZeroOS-Guardian-amd64.iso` to the build summary.
+2. Boot **ZeroOS-Guardian-amd64.iso** in a disposable VM with 4 GB RAM and two CPU cores.
+   The desktop test uses a live session. It does not install to a disk.
+3. Open **ZERO//DAY AI** and press **Ctrl+K**, or use `zeroday check --text` in a terminal.
+   The report works offline without downloading a model. Review the checks marked incomplete.
+   The JSON interface remains `zeroday check`.
+
+For a local Guardian build, use a fresh checkout of this branch on a clean Debian 13 build VM
+and run `sudo env ZEROOS_PROFILE=guardian bash build-zeroos.sh`. The branch workflow names the
+result and writes the checksum. For verification steps see [Guardian tests](tests/GUARDIAN.md).
+
 ## Desktop direction
 
 The redesigned desktop uses XFCE as the actual system environment, with a persistent ZeroOS sidebar dock, cascading system menus, a bottom quick dock, a custom cyber-security wallpaper, translucent dark styling, and a tuned terminal profile. The sidebar is started automatically with the desktop; it is not a separate launcher window that the user must open.

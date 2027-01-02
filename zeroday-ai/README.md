@@ -8,11 +8,28 @@ ollama pull qwen3.5:2b                            # about 2.5 GB of RAM when loa
 cd zeroday-ai
 python3 -m zeroday doctor                         # is everything ready?
 python3 -m zeroday check                          # security checks, no model needed
+python3 -m zeroday check --text                   # readable summary, highest severity first
 python3 -m zeroday ask "افحص المنافذ المفتوحة"
 python3 -m zeroday chat
 ```
 
 Other commands: `tools`, `history`, `forget ID`, `export`, `audit`, `stop`.
+
+## Local report
+
+`check` does not load AI settings, start Ollama, open the history database or apply repairs.
+The default JSON response contains `findings` and `skipped`. Exit code zero means the report
+was produced. Review both arrays before drawing a conclusion. Outside Linux the local checks
+are reported as unavailable. Windows can still run the offline tests with simulated Linux data.
+
+AppArmor checks the kernel enable flag. UFW checks the configured boot preference. Neither
+check verifies the full running policy. The SSH check reads the main configuration and flags
+unevaluated includes or conditional sections. Partial permission and TCP table reads keep valid
+evidence. The display and model evidence both identify skipped checks. Large model inputs
+retain titles and severities with a notice directing you to the full local report.
+
+The Guardian image restricts the agent to read-only tools. Other commands and settings below
+refer to the standard installation.
 
 ## Safety model
 - The model never gets a shell. It picks a registered tool; the program validates the arguments and builds the command.

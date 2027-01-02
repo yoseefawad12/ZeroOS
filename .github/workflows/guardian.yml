@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [test/zeroos-guardian]
-    paths: [build-zeroos.sh, zeroos-customize.sh, 'overlay/**', 'assets/**', 'zeroday-ai/zeroday/**', .github/workflows/guardian.yml, tests/guardian_boot.py]
+    paths: [build-zeroos.sh, zeroos-customize.sh, 'overlay/**', 'assets/**', 'zeroday-ai/zeroday/**', .github/workflows/guardian.yml, tests/guardian_boot.py, tests/remote_vm.py]
 permissions:
   contents: read
 concurrency:
@@ -20,17 +20,22 @@ jobs:
       - name: Build the defensive live image in Debian 13
         shell: bash
         run: |
+          mkdir zeroos-build
           docker run --rm --privileged -e ZEROOS_PROFILE=guardian -v "$PWD:/work" -w /work debian:trixie bash build-zeroos.sh 2>&1 | tee build.log
-          cd zeroos-build
-          mv live-image-amd64.hybrid.iso ZeroOS-Guardian-amd64.iso
+      - name: Package the ISO and calculate the checksum
+        shell: bash
+        run: |
+          mkdir dist
+          cp zeroos-build/live-image-amd64.hybrid.iso dist/ZeroOS-Guardian-amd64.iso
+          cd dist
           sha256sum ZeroOS-Guardian-amd64.iso | tee SHA256SUMS
           cat SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with:
           name: ZeroOS-ISO
           path: |
-            zeroos-build/ZeroOS-Guardian-amd64.iso
-            zeroos-build/SHA256SUMS
+            dist/ZeroOS-Guardian-amd64.iso
+            dist/SHA256SUMS
           compression-level: 0
           if-no-files-found: error
       - uses: actions/upload-artifact@v7

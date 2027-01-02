@@ -26,7 +26,7 @@ def main():
             for char in "xterm -hold -geometry 104x40 -e zeroday check --text":
                 key(vm, remote_vm.KEYS.get(char, char))
             key(vm, "ret")
-            for attempt in range(1, 5):
+            for attempt in range(1, 11):
                 time.sleep(15)
                 image = capture(vm, f"check-{attempt}")
                 sh("convert", str(image), "-resize", "200%", "-colorspace", "Gray", "check.png")
