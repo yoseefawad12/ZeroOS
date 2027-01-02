@@ -1,10 +1,1 @@
-5
-click 820 471
-sleep 1
-shot s_unchecked
-click 1230 699
-sleep 4
-shot s_after_done
-disk
-sleep 25
-shot s_boot1
+0
