@@ -1,3 +1,9 @@
-1
-click 92 563
-sleep 12
+2
+click 1133 681
+sleep 2
+shot location
+click 1133 681
+sleep 3
+shot keyboard
+click 1133 681
+sleep 3
