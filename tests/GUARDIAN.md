@@ -27,7 +27,7 @@ Inspect the screenshots, OCR text, tool catalog and optional missing packages in
 ## Disk installation
 
 Use only a disposable VM. The [installer workflow](../.github/workflows/test-install.yml)
-creates its own empty 30 GB virtual disk. It requires the numeric ID of a successful ISO
+creates its own empty 30 GB virtual disk with networking disabled. It requires the numeric ID of a successful ISO
 build in this repository. When the workflow is available for manual dispatch, supply it as
 `build_run_id`. On a branch where dispatch is unavailable, an authorized maintainer can
 start the test by creating a dedicated ref named `verify-install/<build_run_id>` from the
@@ -35,7 +35,9 @@ tested code. This is a separate, interactive run with a 100-minute controller de
 
 The controller reads only the `cmd.txt` file from `control-install-<run_id>-<attempt>`,
 using the **installer** run's ID and attempt. These are public Git commits. Use disposable
-test data. Never enter real credentials. The first line is a strictly increasing positive
+test data. Use the command `test-pass` in password fields. It types a disposable value
+generated on the runner and reused only for that VM session. Never enter real credentials.
+The first line is a strictly increasing positive
 sequence number. Use the commands in [remote_vm.py](remote_vm.py), one per line. Each
 numbered batch creates a new preview artifact. Wait for its screenshot and acknowledgement
 before sending another batch.
@@ -59,6 +61,7 @@ confirm-boot 10
 ```
 
 A blank screenshot, a stale confirmation, an explicit abort or a timeout cannot count as
-success. The person reviewing the screenshot must distinguish a working login screen from
+success. The VM also checks its inserted media and writes `disk-boot.json` only if
+the test disk is the sole medium. The person reviewing the screenshot must distinguish a working login screen from
 a nonblank error screen. The final screenshots and acknowledgement are stored in the
 run's `ZeroOS-install-report-<attempt>` artifact. The controller does not push to the repository.

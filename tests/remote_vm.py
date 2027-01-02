@@ -1,7 +1,8 @@
 """Manual installer test. Create control-install-<run_id>-<attempt> during the run.
 
 Put a positive increasing sequence number on line 1 of cmd.txt, then one command
-per line (click X Y, key KEY..., type TEXT, sleep S, shot NAME, disk, quit).
+per line (click X Y, key KEY..., type TEXT, test-pass, sleep S, shot NAME, disk, quit).
+Use test-pass to fill a temporary password generated inside the runner.
 Use disposable test data. Review each preview before sending the next batch.
 After 'disk' starts QEMU without the ISO, wait for a login screen or desktop.
 Confirm the last reviewed preview in a new batch with only 'confirm-boot N',
@@ -10,6 +11,7 @@ where N is the reviewed sequence number. 'quit' aborts the test.
 import json
 import os
 import re
+import secrets
 import socket
 import subprocess
 import time
@@ -27,7 +29,8 @@ def start(from_iso):
     if os.path.exists("qmp.sock"):
         os.remove("qmp.sock")
     argv = ["qemu-system-x86_64", "-enable-kvm", "-m", "4096", "-smp", "4", "-cpu", "host", "-vga", "std", "-usb",
-            "-device", "usb-tablet", "-display", "none", "-drive", "file=disk.qcow2,if=virtio",
+            "-device", "usb-tablet", "-display", "none", "-nic", "none",
+            "-drive", "file=disk.qcow2,format=qcow2,if=virtio",
             "-qmp", "unix:qmp.sock,server,nowait", "-daemonize", "-pidfile", "vm.pid"]
     if from_iso:
         iso, = Path("image").glob("*.iso")
@@ -41,7 +44,21 @@ def start(from_iso):
     stream = sock.makefile("rw")
     stream.readline()
     qmp(stream, "qmp_capabilities")
+    if not from_iso:
+        verify_disk_only(qmp(stream, "query-block")["return"])
     return stream
+
+
+def verify_disk_only(blocks):
+    """Require the disposable disk to be the only inserted medium on the second boot."""
+    devices = [d["inserted"] for d in blocks if d.get("inserted")]
+    if (len(devices) != 1 or devices[0].get("drv") != "qcow2" or
+            Path(devices[0].get("file", "")).resolve() != Path("disk.qcow2").resolve()):
+        raise RuntimeError("The VM must boot from the test disk alone")
+    (REPORT / "disk-boot.json").write_text(json.dumps({
+        "only_inserted_medium": "disk.qcow2", "format": "qcow2", "network": "none",
+        "ram_mib": 4096, "build_run_id": os.environ.get("BUILD_RUN_ID"),
+    }, indent=2))
 
 
 def qmp(stream, cmd, **args):
@@ -106,6 +123,7 @@ def read_batch(branch, previous):
 
 def drive(vm, branch, deadline):
     seq, disk_image = 0, None
+    test_password = "v" + secrets.token_hex(10) + "7"
     while time.monotonic() < deadline:
         batch = read_batch(branch, seq)
         if batch is None:
@@ -135,6 +153,9 @@ def drive(vm, branch, deadline):
             elif word == "type":
                 for ch in rest:
                     key(vm, KEYS.get(ch, ch))
+            elif line == "test-pass":
+                for ch in test_password:
+                    key(vm, ch)
             elif word == "sleep":
                 if float(rest) >= remaining:
                     raise TimeoutError("Wait exceeds the installer deadline")

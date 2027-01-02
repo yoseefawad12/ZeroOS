@@ -42,6 +42,20 @@ class InstallerTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "blank"):
             self.run_batches((2, ["disk"]), (3, ["confirm-boot 2"]))
 
+    def test_require_the_installed_disk_and_no_other_boot_medium(self):
+        disk = {"inserted": {"drv": "qcow2", "file": "disk.qcow2"}}
+        cd = {"inserted": {"drv": "raw", "file": "live.iso"}}
+        for devices in ([], [cd], [disk, cd], [{"inserted": {"drv": "qcow2", "file": "other.qcow2"}}]):
+            with self.subTest(devices=devices), self.assertRaises(RuntimeError):
+                vm.verify_disk_only(devices)
+        vm.verify_disk_only([disk, {"removable": True}])
+        self.assertIn("disk.qcow2", (vm.REPORT / "disk-boot.json").read_text())
+
+    def test_disposable_password_is_reused_within_one_session(self):
+        with patch.object(vm, "key") as key, patch.object(vm.secrets, "token_hex", return_value="abc123"):
+            self.run_batches((1, ["test-pass", "test-pass"]), (2, ["disk"]), (3, ["confirm-boot 2"]))
+        self.assertEqual("".join(c.args[1] for c in key.call_args_list), "vabc1237" * 2)
+
     def test_abort_and_timeout_fail(self):
         with self.assertRaisesRegex(RuntimeError, "aborted"):
             self.run_batches((1, ["quit"]))

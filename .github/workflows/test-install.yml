@@ -33,10 +33,17 @@ jobs:
           path: image
           run-id: ${{ steps.build.outputs.id }}
           github-token: ${{ github.token }}
+      - name: Verify the exact Guardian image before boot
+        if: hashFiles('image/SHA256SUMS') != ''
+        working-directory: image
+        run: |
+          test -f ZeroOS-Guardian-amd64.iso
+          sha256sum --check --strict SHA256SUMS
+          cat SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
       - run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 qemu-utils imagemagick
       - name: Prepare the disposable disk and live screenshot uploader
         run: |
-          sudo chmod 666 /dev/kvm
+          sudo chown "$USER" /dev/kvm
           qemu-img create -f qcow2 disk.qcow2 30G
           mkdir "$RUNNER_TEMP/preview"
           cd "$RUNNER_TEMP/preview"
@@ -54,6 +61,8 @@ jobs:
       # Start from a JS action so the child uploader has the Actions artifact runtime.
       - name: Drive the VM and inspect the disk-only boot
         uses: actions/github-script@v8
+        env:
+          BUILD_RUN_ID: ${{ steps.build.outputs.id }}
         with:
           script: |
             process.env.PREVIEW_NODE = process.execPath
