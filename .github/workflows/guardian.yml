@@ -1,0 +1,76 @@
+name: ZeroOS Guardian preview
+on:
+  workflow_dispatch:
+  push:
+    branches: [test/zeroos-guardian]
+    paths: [build-zeroos.sh, zeroos-customize.sh, 'overlay/**', 'assets/**', 'zeroday-ai/zeroday/**', .github/workflows/guardian.yml, tests/guardian_boot.py]
+permissions:
+  contents: read
+concurrency:
+  group: guardian-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build the defensive live image in Debian 13
+        shell: bash
+        run: |
+          docker run --rm --privileged -e ZEROOS_PROFILE=guardian -v "$PWD:/work" -w /work debian:trixie bash build-zeroos.sh 2>&1 | tee build.log
+          cd zeroos-build
+          mv live-image-amd64.hybrid.iso ZeroOS-Guardian-amd64.iso
+          sha256sum ZeroOS-Guardian-amd64.iso | tee SHA256SUMS
+          cat SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ZeroOS-ISO
+          path: |
+            zeroos-build/ZeroOS-Guardian-amd64.iso
+            zeroos-build/SHA256SUMS
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ZeroOS-Guardian-build-log
+          path: build.log
+
+  desktop:
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: ZeroOS-ISO
+      - name: Check image contents and boot with 4 GB of RAM
+        shell: bash
+        run: |
+          sha256sum -c SHA256SUMS
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-x86 squashfs-tools xorriso imagemagick tesseract-ocr
+          mkdir report
+          iso=ZeroOS-Guardian-amd64.iso
+          xorriso -osirrox on -indev "$iso" -extract /live/filesystem.squashfs fs.squashfs
+          unsquashfs -cat fs.squashfs usr/share/zeroos/profile | grep -x guardian
+          unsquashfs -cat fs.squashfs usr/share/zeroos/missing.txt > report/missing.txt
+          unsquashfs -cat fs.squashfs usr/share/zeroos/tools.list > report/catalog.txt
+          awk -F'|' '$1 !~ /^(Blue Team|System|Forensics|Development)$/ {exit 1} END {if (!NR) exit 1}' report/catalog.txt
+          for module in checks cli gui tools agent; do
+            unsquashfs -cat fs.squashfs "usr/lib/python3/dist-packages/zeroday/$module.py" | cmp - "zeroday-ai/zeroday/$module.py"
+          done
+          sudo chown "$USER" /dev/kvm
+          qemu-system-x86_64 -enable-kvm -m 4096 -smp 2 -cpu host -cdrom "$iso" -boot d -vga std -display none -nic none -qmp unix:qmp.sock,server=on,wait=off -daemonize
+          python3 tests/guardian_boot.py
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ZeroOS-Guardian-desktop
+          path: report/

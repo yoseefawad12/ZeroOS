@@ -4,11 +4,12 @@ name: Build ZeroOS ISO
 on:
   workflow_dispatch:
   push:
+    branches-ignore: [test/zeroos-guardian, 'control-install-*', 'verify-install/**']
     paths: [build-zeroos.sh, zeroos-customize.sh, 'overlay/**', 'assets/**', 'zeroday-ai/**', .github/workflows/iso.yml]
 permissions:
-  contents: write
+  contents: read
 concurrency:
-  group: iso
+  group: iso-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   iso:
@@ -24,17 +25,13 @@ jobs:
           path: zeroos-build/*.iso
           compression-level: 0
           if-no-files-found: error
-      - name: Save error log
-        if: failure()
-        run: |
-          tail -n 400 run.log > /tmp/error.log
-          git config user.name ci
-          git config user.email ci@users.noreply.github.com
-          git switch --orphan logs
-          cp /tmp/error.log error.log
-          git add error.log
-          git commit -m "build error log"
-          git push -f origin logs
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ZeroOS-build-log
+          path: run.log
+          if-no-files-found: warn
 
   screenshot:
     needs: iso
@@ -58,17 +55,13 @@ jobs:
           sleep 20; mon "sendkey ret"; sleep 130
           mon "screendump $PWD/desk.ppm"
           convert desk.ppm out/desktop.png
-      - name: Publish screenshot
-        run: |
-          cp -r out /tmp/out
-          rm -f fs.squashfs *.iso
-          git config user.name ci
-          git config user.email ci@users.noreply.github.com
-          git switch --orphan report-mockup
-          cp /tmp/out/* .
-          git add desktop.png missing.txt
-          git commit -m "desktop screenshot"
-          git push -f origin report-mockup
+      - name: Upload desktop report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ZeroOS-desktop-report
+          path: out/
+          if-no-files-found: warn
 
   agent:
     needs: iso
@@ -86,15 +79,14 @@ jobs:
           iso=$(find . -name '*.iso' | head -1)
           qemu-system-x86_64 -enable-kvm -m 8192 -smp 4 -cpu host -cdrom "$iso" -boot d -vga std -usb -device usb-tablet -display none -qmp unix:qmp.sock,server,nowait -daemonize
           python3 tests/agent_test.py
-          mkdir /tmp/out
-          for n in minimized restored check model answer confirm tools; do convert $n.ppm /tmp/out/$n.png; done
-      - name: Publish screenshots
-        run: |
-          rm -f *.iso *.ppm qmp.sock
-          git config user.name ci
-          git config user.email ci@users.noreply.github.com
-          git switch --orphan report-agent
-          cp /tmp/out/* .
-          git add minimized.png restored.png check.png model.png answer.png confirm.png tools.png
-          git commit -m "agent inside the ISO"
-          git push -f origin report-agent
+          mkdir agent-report
+          for n in minimized restored check model answer confirm tools; do convert "$n.ppm" "agent-report/$n.png"; done
+      - name: Upload agent screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ZeroOS-agent-screenshots
+          path: |
+            agent-report/*.png
+            *.ppm
+          if-no-files-found: warn

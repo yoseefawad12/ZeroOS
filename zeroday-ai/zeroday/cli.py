@@ -7,7 +7,7 @@ from pathlib import Path
 from . import __version__, config
 from .agent import Agent, evidence
 from .audit import Audit
-from .checks import run_checks
+from .checks import format_report, run_checks
 from .memory import Memory
 from .providers import ProviderError, make_provider
 from .server import ensure_server
@@ -26,7 +26,8 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("doctor", help="check model server, model and tools")
     sub.add_parser("tools", help="list registered tools")
-    sub.add_parser("check", help="security checks without any AI model")
+    check = sub.add_parser("check", help="security checks without any AI model")
+    check.add_argument("--text", action="store_true", help="display a readable summary instead of JSON")
     sub.add_parser("ask", help="run one task").add_argument("task", nargs="+")
     sub.add_parser("chat", help="interactive session")
     sub.add_parser("history", help="past tasks")
@@ -35,11 +36,17 @@ def main(argv=None):
     sub.add_parser("audit", help="verify the audit log")
     sub.add_parser("stop", help="stop the running task")
     args = parser.parse_args(argv)
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
+    if args.command == "check":
+        report = run_checks()
+        print(format_report(report) if args.text else json.dumps(report, indent=2, ensure_ascii=False))
+        return 0
+
     settings = config.load()
     memory, audit = Memory(settings.data_dir), Audit(settings.data_dir)
     tools = registry(memory)
-    for stream in (sys.stdout, sys.stderr):
-        stream.reconfigure(errors="replace")
 
     if args.command == "doctor":
         print(f"model: {settings.model} ({settings.provider} at {settings.base_url})")
@@ -57,8 +64,6 @@ def main(argv=None):
     if args.command == "tools":
         for tool in tools.values():
             print(f"{tool.name:16} {tool.risk:6} {'ok' if tool.available() else 'missing':7} {tool.description}")
-    elif args.command == "check":
-        print(json.dumps(run_checks(), indent=2, ensure_ascii=False))
     elif args.command in ("ask", "chat"):
         agent = Agent(settings, make_provider(settings), tools, memory, audit, ask_approval,
                       lambda kind, text: kind != "token" and print(f"  · {kind}: {text}", flush=True))

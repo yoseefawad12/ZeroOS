@@ -1,40 +1,64 @@
-"""Drive a test VM step by step (used to test the installer). Commands come from cmd.txt on the `control`
-branch; after each batch the screen is published to the `report-install` branch."""
-import json, os, socket, subprocess, time
+"""Manual installer test. Create control-install-<run_id>-<attempt> during the run.
 
-ISO = os.environ["ISO"]
-RAM = os.environ.get("RAM", "4096")
+Put a positive increasing sequence number on line 1 of cmd.txt, then one command
+per line (click X Y, key KEY..., type TEXT, sleep S, shot NAME, disk, quit).
+Use disposable test data. Review each preview before sending the next batch.
+After 'disk' starts QEMU without the ISO, wait for a login screen or desktop.
+Confirm the last reviewed preview in a new batch with only 'confirm-boot N',
+where N is the reviewed sequence number. 'quit' aborts the test.
+"""
+import json
+import os
+import re
+import socket
+import subprocess
+import time
+from pathlib import Path
+
+REPORT = Path("install-report")
 KEYS = {" ": "spc", "-": "minus", ".": "dot", "/": "slash"}
 
-def sh(*argv, **kw):
-    return subprocess.run(argv, capture_output=True, text=True, **kw).stdout
+
+def sh(*argv):
+    return subprocess.run(argv, stdout=subprocess.PIPE, text=True, timeout=60, check=True).stdout
+
 
 def start(from_iso):
     if os.path.exists("qmp.sock"):
         os.remove("qmp.sock")
-    argv = ["qemu-system-x86_64", "-enable-kvm", "-m", RAM, "-smp", "4", "-cpu", "host", "-vga", "std", "-usb",
+    argv = ["qemu-system-x86_64", "-enable-kvm", "-m", "4096", "-smp", "4", "-cpu", "host", "-vga", "std", "-usb",
             "-device", "usb-tablet", "-display", "none", "-drive", "file=disk.qcow2,if=virtio",
             "-qmp", "unix:qmp.sock,server,nowait", "-daemonize", "-pidfile", "vm.pid"]
-    argv += ["-cdrom", ISO, "-boot", "d"] if from_iso else ["-boot", "c"]
+    if from_iso:
+        iso, = Path("image").glob("*.iso")
+        argv += ["-cdrom", str(iso.resolve()), "-boot", "d"]
+    else:
+        argv += ["-boot", "c"]
     subprocess.run(argv, check=True)
     sock = socket.socket(socket.AF_UNIX)
+    sock.settimeout(30)
     sock.connect("qmp.sock")
     stream = sock.makefile("rw")
     stream.readline()
     qmp(stream, "qmp_capabilities")
     return stream
 
+
 def qmp(stream, cmd, **args):
     stream.write(json.dumps({"execute": cmd, "arguments": args}) + "\n")
     stream.flush()
     while True:
         reply = json.loads(stream.readline())
-        if "return" in reply or "error" in reply:
+        if "error" in reply:
+            raise RuntimeError(f"QMP {cmd} failed: {reply['error']}")
+        if "return" in reply:
             return reply
+
 
 def key(stream, *names):
     qmp(stream, "send-key", keys=[{"type": "qcode", "data": n} for n in names])
     time.sleep(0.2)
+
 
 def click(stream, x, y):
     qmp(stream, "input-send-event", events=[{"type": "abs", "data": {"axis": "x", "value": x * 32767 // 1280}},
@@ -44,49 +68,107 @@ def click(stream, x, y):
         qmp(stream, "input-send-event", events=[{"type": "btn", "data": {"down": down, "button": "left"}}])
         time.sleep(0.2)
 
-def publish(stream, name, seq, note=""):
-    qmp(stream, "screendump", filename=os.path.abspath("screen.ppm"))
-    time.sleep(2)
-    sh("convert", "screen.ppm", f"/tmp/rep/{name}.png")
-    with open("/tmp/rep/ack.txt", "w") as f:
-        f.write(f"{seq} {name} {time.strftime('%T')} {note}\n")
-    sh("git", "-C", "/tmp/rep", "add", "-A")
-    sh("git", "-C", "/tmp/rep", "commit", "-q", "--amend", "-m", "vm screen")
-    sh("git", "-C", "/tmp/rep", "push", "-q", "-f", "origin", "HEAD:report-install")
 
-vm = start(from_iso=True)
-time.sleep(20)
-key(vm, "ret")
-time.sleep(110)
-publish(vm, "live", 0, "booted live")
-seq, deadline = 0, time.time() + 100 * 60
-while time.time() < deadline:
-    sh("git", "fetch", "-q", "origin", "+refs/heads/control:refs/remotes/origin/control")
-    lines = sh("git", "show", "origin/control:cmd.txt").splitlines()
-    if not lines or int(lines[0]) <= seq:
-        time.sleep(5)
-        continue
-    seq, name = int(lines[0]), "screen"
-    for line in lines[1:]:
-        word, _, rest = line.partition(" ")
-        if word == "click":
-            click(vm, *map(int, rest.split()))
-        elif word == "key":
-            key(vm, *rest.split())
-        elif word == "type":
-            for ch in rest:
-                key(vm, KEYS.get(ch, ch))
-        elif word == "sleep":
-            time.sleep(float(rest))
-        elif word == "shot":
-            name = rest
-            publish(vm, name, seq, "partial")
-        elif word == "disk":          # power off and boot from the installed disk only
-            qmp(vm, "quit")
+def capture(stream, name):
+    if not re.fullmatch(r"[a-zA-Z0-9_-]{1,100}", name):
+        raise ValueError("Invalid screenshot name")
+    image = REPORT / f"{name}.png"
+    ppm = Path("screen.ppm")
+    ppm.unlink(missing_ok=True)
+    qmp(stream, "screendump", filename=str(ppm.resolve()))
+    sh("convert", str(ppm), str(image))
+    return image
+
+
+def publish(stream, seq, stage, shots=()):
+    image = capture(stream, f"{seq}-{stage}")
+    ack = REPORT / "ack.txt"
+    ack.write_text(f"{seq} {stage} {image.name}\n")
+    uploader = Path(os.environ["RUNNER_TEMP"]) / "preview/upload.mjs"
+    name = f"install-preview-{os.environ['GITHUB_RUN_ATTEMPT']}-{seq}"
+    subprocess.run([os.environ["PREVIEW_NODE"], uploader, name, image, ack, *shots], timeout=120, check=True)
+    return image
+
+
+def read_batch(branch, previous):
+    ref = f"refs/heads/{branch}"
+    if not sh("git", "ls-remote", "--heads", "origin", ref).strip():
+        return None
+    sh("git", "fetch", "-q", "--no-tags", "--depth=1", "origin", ref)
+    if not sh("git", "ls-tree", "--name-only", "FETCH_HEAD", "--", "cmd.txt").strip():
+        return None
+    lines = sh("git", "show", "FETCH_HEAD:cmd.txt").splitlines()
+    if not lines or not lines[0].isdigit():
+        raise ValueError("cmd.txt must begin with a sequence number")
+    seq = int(lines[0])
+    return (seq, lines[1:]) if seq > previous else None
+
+
+def drive(vm, branch, deadline):
+    seq, disk_image = 0, None
+    while time.monotonic() < deadline:
+        batch = read_batch(branch, seq)
+        if batch is None:
             time.sleep(5)
-            vm = start(from_iso=False)
-        elif word == "quit":
-            publish(vm, "final", seq, "quit")
+            continue
+        previous = seq
+        seq, commands = batch
+        if commands == [f"confirm-boot {previous}"] and disk_image is not None:
+            if int(sh("identify", "-format", "%k", str(disk_image))) < 2:
+                raise ValueError("Cannot confirm a blank disk screenshot")
+            if time.monotonic() >= deadline:
+                break
             qmp(vm, "quit")
-            raise SystemExit(0)
-    publish(vm, name, seq, "done")
+            (REPORT / "ack.txt").write_text(f"{seq} confirmed disk boot using {disk_image.name}\n")
+            return
+        shots = []
+        from_disk = disk_image is not None
+        for line in commands:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("Installer deadline reached")
+            word, _, rest = line.partition(" ")
+            if word == "click":
+                click(vm, *map(int, rest.split()))
+            elif word == "key":
+                key(vm, *rest.split())
+            elif word == "type":
+                for ch in rest:
+                    key(vm, KEYS.get(ch, ch))
+            elif word == "sleep":
+                if float(rest) >= remaining:
+                    raise TimeoutError("Wait exceeds the installer deadline")
+                time.sleep(float(rest))
+            elif word == "shot":
+                shots.append(capture(vm, f"{seq}-{len(shots)}-{rest}"))
+            elif line == "disk":
+                qmp(vm, "quit")
+                time.sleep(5)
+                vm = start(from_iso=False)
+                from_disk = True
+            elif line == "quit":
+                capture(vm, f"{seq}-aborted")
+                qmp(vm, "quit")
+                raise RuntimeError("Installer test aborted without confirming disk boot")
+            else:
+                raise ValueError("Invalid command or missing prior disk-only preview for confirm-boot")
+        image = publish(vm, seq, "disk" if from_disk else "live", shots)
+        disk_image = image if from_disk else None
+    raise TimeoutError("No confirmation of a disk-only boot before the installer deadline")
+
+
+def main():
+    branch = f"control-install-{os.environ['GITHUB_RUN_ID']}-{os.environ['GITHUB_RUN_ATTEMPT']}"
+    print(f"Waiting for numbered batches in {branch}/cmd.txt. Use only disposable test data.")
+    print("Inspect a disk-only preview, then send 'confirm-boot N' for that sequence in the next batch.")
+    REPORT.mkdir()
+    vm = start(from_iso=True)
+    time.sleep(20)
+    key(vm, "ret")
+    time.sleep(110)
+    publish(vm, 0, "live")
+    drive(vm, branch, time.monotonic() + 100 * 60)
+
+
+if __name__ == "__main__":
+    main()

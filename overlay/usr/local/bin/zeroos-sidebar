@@ -35,6 +35,10 @@ SECTIONS = [
         ("Development", "codium git-cola meld"),
         ("System", "gparted keepassxc btop")]),
 ]
+if os.path.isfile("/usr/share/zeroos/profile"):
+    with open("/usr/share/zeroos/profile") as profile:
+        if profile.read().strip() == "guardian":
+            SECTIONS = [s for s in SECTIONS if s[0] in ("Defensive Security", "Digital Forensics", "Reporting & Tools")]
 CSS = b"""
 .zd { background-color: rgba(4,12,24,0.93); border: 1px solid rgba(25,200,255,0.55); border-radius: 10px; }
 .zd scrolledwindow, .zd viewport { background: transparent; }

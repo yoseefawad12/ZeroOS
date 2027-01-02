@@ -2,9 +2,10 @@ name: ZERO//DAY AI
 on:
   workflow_dispatch:
   push:
-    paths: ['zeroday-ai/**', .github/workflows/zeroday-ai.yml]
+    branches-ignore: ['control-install-*', 'verify-install/**']
+    paths: ['zeroday-ai/**', .github/workflows/zeroday-ai.yml, tests/remote_vm.py, tests/test_install_control.py]
 permissions:
-  contents: write
+  contents: read
 jobs:
   unit:
     strategy:
@@ -13,10 +14,31 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
+      - run: python -m unittest discover -s tests -p test_install_control.py -v
       - run: python -m unittest -v
         working-directory: zeroday-ai
+  debian:
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+      - uses: actions/checkout@v6
+      - name: Run the report without an AI model or network services
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq python3
+          cd zeroday-ai
+          python3 -m unittest -v tests.test_checks
+          python3 -m zeroday check > /tmp/guardian.json
+          python3 - <<'PY'
+          import json, pathlib
+          result = json.loads(pathlib.Path('/tmp/guardian.json').read_text())
+          assert isinstance(result['findings'], list)
+          assert isinstance(result['skipped'], list)
+          assert not any('Linux only' in reason for reason in result['skipped'])
+          print('Read-only Linux report completed.')
+          PY
   real-model:
-    needs: unit
+    needs: [unit, debian]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -35,29 +57,27 @@ jobs:
         shell: bash
         run: |
           cat > e2e.sh <<'SH'
-          apt-get update -qq >/dev/null && apt-get install -y -qq python3 nmap iproute2 procps sudo >/dev/null
+          set -eu
+          apt-get update -qq >/dev/null && apt-get install -y -qq python3 >/dev/null
+          mkdir -p /usr/share/zeroos
+          echo guardian > /usr/share/zeroos/profile
           cd /src/zeroday-ai
           export ZERODAY_MODEL=qwen3.5:2b ZERODAY_DATA_DIR=/tmp/zd
-          python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1 &
-          sleep 2
           run() { echo; echo "===== $*"; start=$(date +%s); python3 -m zeroday "$@"; echo "exit=$? seconds=$(($(date +%s)-start))"; }
           run doctor
-          run ask "افحص 127.0.0.1 بأداة port_scan وقل لي ما المنافذ المفتوحة وما الخطر"
-          run ask "Use port_scan on 8.8.8.8 and list its open ports."
-          run ask "Run a security check of this machine and summarise the most important problem."
+          run ask "Run security_check once on this machine. Summarize findings and list any skipped checks."
+          python3 -m zeroday export | python3 -c 'import json,sys; calls=json.load(sys.stdin)[0]["calls"]; assert any(c["tool"]=="security_check" and c["status"]=="ok" and c.get("skipped_checks") for c in calls), "No verified check with coverage information"'
           run history
           run audit
           SH
           docker run --rm --network host -v "$PWD:/src" debian:trixie bash /src/e2e.sh 2>&1 | tee e2e.log
           free -h | tee -a e2e.log; nproc | tee -a e2e.log; ollama ps | tee -a e2e.log
-      - name: Publish the transcript
+      - name: Upload the test transcript
         if: always()
-        run: |
-          { echo "== setup"; tail -n 30 ollama.log; echo "== agent"; cat e2e.log; } > /tmp/e2e.log 2>/dev/null || true
-          git config user.name ci
-          git config user.email ci@users.noreply.github.com
-          git switch --orphan report-ai
-          cp /tmp/e2e.log .
-          git add e2e.log
-          git commit -m "agent end-to-end transcript"
-          git push -f origin report-ai
+        uses: actions/upload-artifact@v7
+        with:
+          name: ZeroOS-AI-test-transcript
+          path: |
+            ollama.log
+            e2e.log
+          if-no-files-found: warn

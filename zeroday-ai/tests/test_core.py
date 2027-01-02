@@ -1,12 +1,13 @@
 import json
-import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from zeroday.agent import Agent, evidence
 from zeroday.audit import Audit
-from zeroday.checks import exposed_ports
+from zeroday.checks import _output, exposed_ports, run_checks
 from zeroday.config import Settings, default_model
 from zeroday.memory import Memory
 from zeroday.policy import decide, in_scope
@@ -78,9 +79,14 @@ class CoreTest(unittest.TestCase):
         self.assertIn("system_info", evidence(result))
 
     def test_evidence_shows_real_severity(self):
-        self.tools["security_check"].run = lambda a: json.dumps({"findings": [{"severity": "info", "title": "ports"}]})
+        self.tools["security_check"].run = lambda a: json.dumps({
+            "findings": [{"severity": "info", "title": "ports"}],
+            "skipped": ["AppArmor: kernel status unavailable"],
+        })
         agent, _ = self.agent(call("security_check"), {"content": "CRITICAL!"})
-        self.assertIn("info: ports", evidence(agent.run("check")))
+        report = evidence(agent.run("check"))
+        self.assertIn("info: ports", report)
+        self.assertIn("not checked: AppArmor: kernel status unavailable", report)
 
     def test_loopback_scan_is_qualified(self):
         rows = {"calls": [{"tool": "port_scan", "args": {"target": "127.0.0.1"}, "status": "ok"}]}
@@ -132,10 +138,31 @@ class CoreTest(unittest.TestCase):
         self.audit.path.write_text(self.audit.path.read_text().replace('"n": 1', '"n": 9'))
         self.assertEqual(self.audit.verify(), (False, 1))
 
-    @unittest.skipUnless(os.name == "posix", "reads Linux /proc format")
+    def test_failed_check_command_does_not_use_partial_stdout(self):
+        argv = ["systemctl", "--failed"]
+        error = subprocess.CalledProcessError(1, argv, output="partial output")
+        with patch("zeroday.checks.shutil.which", return_value=argv[0]), \
+             patch("zeroday.checks.subprocess.run", side_effect=error) as run:
+            self.assertIsNone(_output(argv))
+        self.assertTrue(run.call_args.kwargs["check"])
+
+    def test_apparmor_and_unavailable_host_checks(self):
+        path = "/sys/module/apparmor/parameters/enabled"
+        for status in ("Y\n", "N\n", None):
+            with self.subTest(status=status), \
+                 patch("zeroday.checks.sys.platform", "linux"), \
+                 patch("zeroday.checks._read", side_effect=lambda p: status if p == path else None), \
+                 patch("zeroday.checks.os.walk", return_value=[]), \
+                 patch("zeroday.checks._output", return_value=None):
+                result = run_checks()
+            self.assertEqual(bool(result["findings"]), status == "N\n")
+            self.assertEqual("AppArmor: kernel status unavailable" in result["skipped"], status is None)
+            self.assertIn("sudo: policy could not be queried without prompting", result["skipped"])
+
     def test_exposed_ports(self):
         table = Path(self.dir.name) / "tcp"
-        table.write_text("header\n 0: 00000000:0016 00000000:0000 0A\n 1: 0100007F:1F90 00000000:0000 0A\n")
+        table.write_text("sl local_address rem_address st\n"
+                         " 0: 00000000:0016 00000000:0000 0A\n 1: 0100007F:1F90 00000000:0000 0A\n")
         self.assertEqual(exposed_ports((str(table),)), [22])
 
     def test_model_fits_memory(self):

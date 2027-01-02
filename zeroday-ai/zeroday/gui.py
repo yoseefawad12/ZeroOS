@@ -11,7 +11,7 @@ from gi.repository import GLib, Gtk, Gdk  # noqa: E402
 from . import config  # noqa: E402
 from .agent import Agent, evidence  # noqa: E402
 from .audit import Audit  # noqa: E402
-from .checks import run_checks  # noqa: E402
+from .checks import format_report, run_checks  # noqa: E402
 from .memory import Memory  # noqa: E402
 from .providers import ProviderError, make_provider  # noqa: E402
 from .server import ensure_server  # noqa: E402
@@ -143,11 +143,8 @@ class Window(Gtk.Window):
     # --- actions ---
     def check(self):
         def job():
-            self.write("\n== Security check ==\n")
-            result = run_checks()
-            for finding in result["findings"]:
-                self.write(f"[{finding['severity']}] {finding['title']}\n    {finding['evidence']}\n    fix: {finding['fix']}\n")
-            self.write(f"{len(result['findings'])} findings." + "".join("\nskipped " + s for s in result["skipped"]) + "\n")
+            self.write("\nChecking local settings…\n")
+            self.write(format_report(run_checks()) + "\n")
         self.background(job)
 
     def pull(self):

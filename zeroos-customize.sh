@@ -171,6 +171,16 @@ for item in 'recon|Recon' 'web|Web Security' 'wireless|Wireless' 'passwords|Pass
  printf '[Desktop Entry]\nType=Directory\nName=%s\nIcon=security-high\n' "$name" > "$R/usr/share/desktop-directories/zeroos-$id.directory"
 done
 
+if [[ ${ZEROOS_PROFILE:-standard} == guardian ]]; then
+  # Apply the profile to the generated tree only. Require a clean build directory.
+  list="$R/usr/share/zeroos/tools.list"
+  awk -F'|' '$1 ~ /^(Blue Team|System|Forensics|Development)$/ && $2 != "snort"' "$list" > "$list.tmp"
+  test -s "$list.tmp"
+  mv "$list.tmp" "$list"
+  printf 'guardian\n' > "$R/usr/share/zeroos/profile"
+  printf 'mate-polkit\nmousepad\n' >> config/package-lists/zeroos.list.chroot
+  test ! -e config/hooks/normal/0920-zeroos-extras.hook.chroot
+else
 cat > config/hooks/normal/0920-zeroos-extras.hook.chroot <<'EXTRA'
 #!/bin/bash
 set -o pipefail
@@ -211,6 +221,7 @@ echo "alias neofetch=fastfetch" >> /etc/bash.bashrc
 exit 0
 EXTRA
 chmod 755 config/hooks/normal/0920-zeroos-extras.hook.chroot
+fi
 
 cat > config/hooks/normal/0950-zeroos-native-menu.hook.chroot <<'HOOK'
 #!/bin/bash
@@ -423,6 +434,11 @@ chmod 755 config/hooks/normal/0930-zeroday-ai.hook.chroot
 
 # ZeroDay shell (sidebar, monitor, dock), top bar, GTK theme and wallpaper
 cp -a ../overlay/. "$R/"
+if [[ ${ZEROOS_PROFILE:-standard} == guardian ]]; then
+  # The privileged package helper reads the same allowlist as the UI.
+  printf '%s\n' '{"Defensive Pack":["lynis","aide","auditd","apparmor-utils","unhide"]}' > "$R/usr/share/zeroos/packs.json"
+  rm -f "$R/etc/skel/Desktop/offensive.desktop"
+fi
 cp ../assets/wallpaper.png "$R/usr/share/zeroos/wallpaper.png"
 chmod 755 "$R/usr/local/bin/zeroos-sidebar"
 

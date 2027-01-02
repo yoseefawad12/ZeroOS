@@ -1,33 +1,67 @@
 name: ZeroOS install test (4 GB)
 on:
-  workflow_dispatch:
+  # This workflow is absent on the default branch. A dedicated ref allows opt-in testing before merge.
   push:
-    paths: [tests/remote_vm.py, .github/workflows/test-install.yml]
+    branches: ['verify-install/[0-9]+']
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: "Run ID of the ZeroOS ISO build to install"
+        required: true
+        type: string
 permissions:
-  contents: write
+  contents: read
   actions: read
-concurrency:
-  group: install-test
-  cancel-in-progress: true
 jobs:
   install:
     runs-on: ubuntu-latest
     timeout-minutes: 115
     steps:
       - uses: actions/checkout@v6
+      - name: Validate the requested build
+        id: build
+        env:
+          REQUESTED: ${{ inputs.build_run_id }}
+        run: |
+          if [[ $GITHUB_EVENT_NAME == push ]]; then REQUESTED=${GITHUB_REF_NAME#verify-install/}; fi
+          [[ "$REQUESTED" =~ ^[0-9]+$ ]]
+          echo "id=$REQUESTED" >> "$GITHUB_OUTPUT"
+      - run: python3 -m unittest discover -s tests -p test_install_control.py -v
       - uses: actions/download-artifact@v8
         with:
           name: ZeroOS-ISO
-          run-id: 52907439433
+          path: image
+          run-id: ${{ steps.build.outputs.id }}
           github-token: ${{ github.token }}
       - run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 qemu-utils imagemagick
-      - name: Drive the VM
+      - name: Prepare the disposable disk and live screenshot uploader
         run: |
           sudo chmod 666 /dev/kvm
           qemu-img create -f qcow2 disk.qcow2 30G
-          git config user.name ci
-          git config user.email ci@users.noreply.github.com
-          git worktree add -q --detach /tmp/rep
-          (cd /tmp/rep && git switch -q --orphan report-install && git commit -q --allow-empty -m "vm screen")
-          iso=$(find "$PWD" -maxdepth 1 -name '*.iso' | head -1)
-          ISO="$iso" RAM=4096 python3 tests/remote_vm.py
+          mkdir "$RUNNER_TEMP/preview"
+          cd "$RUNNER_TEMP/preview"
+          npm install --prefix . --ignore-scripts --no-audit --no-fund @actions/artifact@6.3.1
+          node -e "const pkg = require('./package-lock.json').packages['node_modules/@actions/artifact'];
+            if (pkg.integrity !== 'sha512-DBXgdB9T4yj2KSe0tFg+MTi9T5se+16bdrFQh+3Y6Nq1lZ3gYQk1BjHoTof+7Zf36bEAlfVMf+8ifRKeyGJugQ==')
+              throw new Error('Artifact client integrity mismatch')"
+          cat > upload.mjs <<'JS'
+          import artifact from '@actions/artifact'
+          const [name, ...files] = process.argv.slice(2)
+          const {id} = await artifact.uploadArtifact(name, files, 'install-report', {retentionDays: 1})
+          const {GITHUB_SERVER_URL, GITHUB_REPOSITORY, GITHUB_RUN_ID} = process.env
+          console.log(`Preview: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts/${id}`)
+          JS
+      # Start from a JS action so the child uploader has the Actions artifact runtime.
+      - name: Drive the VM and inspect the disk-only boot
+        uses: actions/github-script@v8
+        with:
+          script: |
+            process.env.PREVIEW_NODE = process.execPath
+            await exec.exec('python3', ['-u', 'tests/remote_vm.py'])
+      - name: Save all installer screenshots and the final acknowledgement
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ZeroOS-install-report-${{ github.run_attempt }}
+          path: install-report/
+          if-no-files-found: warn

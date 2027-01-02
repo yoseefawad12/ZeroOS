@@ -1,10 +1,13 @@
 name: ZeroOS apps test
 on:
   workflow_dispatch:
-  push:
-    paths: [tests/click_test.py, .github/workflows/test-apps.yml]
+    inputs:
+      build_run_id:
+        description: "Run ID of the ZeroOS ISO build to test"
+        required: true
+        type: string
 permissions:
-  contents: write
+  contents: read
   actions: read
 jobs:
   apps:
@@ -15,7 +18,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: ZeroOS-ISO
-          run-id: 52502939966
+          run-id: ${{ inputs.build_run_id }}
           github-token: ${{ github.token }}
       - run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 imagemagick
       - name: Boot and click through the menus
@@ -26,13 +29,12 @@ jobs:
           python3 tests/click_test.py
           mkdir /tmp/out
           for n in flyout tool hub; do convert $n.ppm /tmp/out/$n.png; done
-      - name: Publish screenshots
-        run: |
-          rm -f *.iso *.ppm qmp.sock
-          git config user.name ci
-          git config user.email ci@users.noreply.github.com
-          git switch --orphan report-apps
-          cp /tmp/out/* .
-          git add flyout.png tool.png hub.png
-          git commit -m "app launch screenshots"
-          git push -f origin report-apps
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ZeroOS-app-screenshots
+          path: |
+            /tmp/out/*.png
+            *.ppm
+          if-no-files-found: warn

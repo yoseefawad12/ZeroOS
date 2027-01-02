@@ -10,7 +10,7 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .checks import run_checks
+from .checks import model_report
 
 MAX_OUTPUT = 6000
 SECRET_PARTS = ("shadow", "gshadow", ".ssh", ".gnupg", "id_rsa", "id_ed25519", ".env", ".ghtok", "private")
@@ -132,7 +132,7 @@ def registry(memory=None):
     tools = [
         Tool("system_info", "OS, CPU, RAM and disk of this machine.", "read", system_info),
         Tool("security_check", "Run the built-in read-only security checks on this machine.", "read",
-             lambda _a: json.dumps(run_checks(), ensure_ascii=False)),
+             lambda _a: model_report(MAX_OUTPUT)),
         Tool("list_processes", "Processes using the most CPU.", "read", None,
              argv=lambda _a: ["ps", "-eo", "pid,user,pcpu,pmem,comm", "--sort=-pcpu"], binary="ps"),
         Tool("listening_ports", "Open ports on this machine with service name and exposure.", "read",
@@ -156,4 +156,7 @@ def registry(memory=None):
         tools.append(Tool("search_memory", "Search findings and answers from earlier tasks.", "read",
                           lambda a: json.dumps(memory.search(a["query"]), ensure_ascii=False),
                           {"query": (r"[^\x00]{2,100}", "words to look for")}))
+    profile = Path("/usr/share/zeroos/profile")
+    if profile.is_file() and profile.read_text().strip() == "guardian":
+        tools = [tool for tool in tools if tool.risk == "read"]
     return {tool.name: tool for tool in tools}
