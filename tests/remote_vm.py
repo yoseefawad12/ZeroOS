@@ -59,7 +59,7 @@ time.sleep(20)
 key(vm, "ret")
 time.sleep(110)
 publish(vm, "live", 0, "booted live")
-seq, deadline = 0, time.time() + 100 * 60
+seq, deadline = 0, time.time() + 340 * 60
 while time.time() < deadline:
     sh("git", "fetch", "-q", "origin", "+refs/heads/control:refs/remotes/origin/control")
     lines = sh("git", "show", "origin/control:cmd.txt").splitlines()
